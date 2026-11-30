@@ -55,7 +55,7 @@ Chi tiết từng màn hình, hành động và ý định của Vy: [APP_MAP.md
 | SOS: giữ 3 giây, gửi kèm vị trí, tự báo lại khi chưa ai nhận, nhắc gọi 115 | 🧪 |
 | Thẻ y tế khẩn cấp | ✅ |
 | Tóm tắt cuối ngày, giờ yên tĩnh, cài đặt thông báo | ✅ |
-| Cảnh báo khẩn cấp DEMO từ module ngoài (màn đỏ, "Tôi đã nhận", gọi 115) + công tắc nhận ở Hồ sơ | 🧪 |
+| Cảnh báo khẩn cấp DEMO từ module ngoài (màn đỏ có còi lặp, "Tôi đã nhận", gọi 115) + công tắc nhận ở Hồ sơ + kênh thông báo riêng có còi | 🧪 |
 | Camera giám sát (demo, cờ `camera` mặc định tắt) | ✅ (demo) |
 
 ## 6. Vy (trợ lý giọng nói)

@@ -3,6 +3,8 @@ package com.viegrand.vg_svthm
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.media.AudioAttributes
+import android.view.WindowManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -22,13 +24,48 @@ class MainActivity : FlutterActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val ch = NotificationChannel("viegrand_default", "Tin nhắn và cập nhật", NotificationManager.IMPORTANCE_HIGH)
             ch.description = "Thông báo tin nhắn mới và bản cập nhật Viegrand"
-            getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
+            val nm = getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(ch)
+            // Kênh cảnh báo khẩn cấp: mức cao nhất, còi dài ~24 giây trên luồng "báo thức", rung kiểu báo động,
+            // hiện cả trên màn hình khoá. (Kênh đã tạo thì Android không đổi âm được, nên đặt id riêng.)
+            val alarm = NotificationChannel(ALERT_CHANNEL, "Cảnh báo khẩn cấp", NotificationManager.IMPORTANCE_HIGH)
+            alarm.description = "Còi và rung khi có cảnh báo nguy hiểm từ camera"
+            alarm.setSound(
+                Uri.parse("android.resource://" + packageName + "/" + R.raw.alert_siren),
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            alarm.enableVibration(true)
+            alarm.vibrationPattern = longArrayOf(0, 600, 300, 600, 300, 600, 300, 600)
+            alarm.lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+            nm.createNotificationChannel(alarm)
+        }
+    }
+
+    // Màn cảnh báo đỏ: giữ màn hình sáng, hiện trên màn hình khoá và bật màn hình khi đang mở màn này.
+    private fun setAlertScreen(on: Boolean) {
+        if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(on)
+            setTurnScreenOn(on)
         }
     }
 
     // Gọi thẳng (Vy): chỉ app Dart gọi kênh này, và CHỈ với số của người liên hệ trong thẻ y tế hoặc 115, sau đếm ngược có nút Huỷ.
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vg.alert").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "screen" -> {
+                    setAlertScreen(call.argument<Boolean>("on") == true)
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vg.call").setMethodCallHandler { call, result ->
             when (call.method) {
                 "call" -> {
@@ -70,5 +107,6 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         private const val CALL_REQUEST = 7
+        private const val ALERT_CHANNEL = "viegrand_alert"
     }
 }

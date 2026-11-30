@@ -73,7 +73,8 @@ async function accessToken(): Promise<string> {
   return cached.token;
 }
 
-type Msg = { title: string; body: string; data: Record<string, string> };
+/** `channel`/`sound`: kênh thông báo Android riêng (phải đã được app tạo; máy chưa có kênh thì Android dùng kênh mặc định). */
+type Msg = { title: string; body: string; data: Record<string, string>; channel?: string; sound?: string };
 
 /** Gửi một thông báo; trả về true nếu mã thiết bị đã hết hiệu lực (cần xoá). */
 async function sendOne(token: string, access: string, m: Msg): Promise<boolean> {
@@ -85,7 +86,14 @@ async function sendOne(token: string, access: string, m: Msg): Promise<boolean> 
         token,
         notification: { title: m.title, body: m.body },
         data: m.data,
-        android: { priority: 'HIGH', notification: { channel_id: CHANNEL, sound: 'default' } },
+        android: {
+          priority: 'HIGH',
+          notification: {
+            channel_id: m.channel ?? CHANNEL,
+            sound: m.sound ?? 'default',
+            ...(m.channel ? { notification_priority: 'PRIORITY_MAX', visibility: 'PUBLIC' } : {}),
+          },
+        },
       },
     }),
   });
@@ -487,7 +495,7 @@ async function handleDemoAlert(b: Record<string, unknown>) {
   const tokens = await tokensOf(ids);
   return sendAll(tokens.map((t) => ({
     token: t.token,
-    msg: { title: `[DEMO] ${DEMO_TITLE[kind] ?? DEMO_TITLE.danger}`, body, data: { type: 'demo_alert', alert_id: alertId, kind } },
+    msg: { title: `[DEMO] ${DEMO_TITLE[kind] ?? DEMO_TITLE.danger}`, body, data: { type: 'demo_alert', alert_id: alertId, kind }, channel: 'viegrand_alert', sound: 'alert_siren' },
   })));
 }
 

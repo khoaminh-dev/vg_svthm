@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:just_audio/just_audio.dart';
 
 import '../../../core/errors/app_failure.dart';
 import '../../../core/router/routes.dart';
@@ -70,6 +71,50 @@ final demoAlertAckProvider = Provider<Future<void> Function(String)>(
   },
 );
 
+/// Còi báo động của màn cảnh báo: phát lặp tới khi có người nhận, giữ màn hình sáng và hiện trên màn hình khoá.
+/// Mọi lỗi (máy không có âm thanh, chạy trong test) đều bị bỏ qua: màn đỏ vẫn hoạt động.
+class AlertSiren {
+  static const _ch = MethodChannel('vg.alert');
+  AudioPlayer? _player;
+  bool _on = false;
+
+  bool get isOn => _on;
+
+  Future<void> start() async {
+    if (_on) return;
+    _on = true;
+    try {
+      await _ch.invokeMethod<void>('screen', {'on': true});
+    } catch (_) {}
+    try {
+      final p = _player ??= AudioPlayer();
+      await p.setAsset('assets/sounds/alert_siren.wav');
+      await p.setLoopMode(LoopMode.one);
+      await p.setVolume(1.0);
+      unawaited(p.play());
+    } catch (_) {}
+  }
+
+  Future<void> stop() async {
+    if (!_on) return;
+    _on = false;
+    try {
+      await _player?.stop();
+    } catch (_) {}
+    try {
+      await _ch.invokeMethod<void>('screen', {'on': false});
+    } catch (_) {}
+  }
+
+  Future<void> dispose() async {
+    await stop();
+    try {
+      await _player?.dispose();
+    } catch (_) {}
+    _player = null;
+  }
+}
+
 /// Màn cảnh báo đỏ. Bấm "Tôi đã nhận" thì máy chủ ghi lại và module cảnh báo tắt chuông.
 class DemoAlertScreen extends ConsumerStatefulWidget {
   const DemoAlertScreen({super.key, required this.alertId});
@@ -84,6 +129,7 @@ class _DemoAlertScreenState extends ConsumerState<DemoAlertScreen> {
   Timer? _poll;
   Timer? _buzz;
   bool _busy = false;
+  final _siren = AlertSiren();
 
   @override
   void initState() {
@@ -101,6 +147,7 @@ class _DemoAlertScreenState extends ConsumerState<DemoAlertScreen> {
   void dispose() {
     _poll?.cancel();
     _buzz?.cancel();
+    unawaited(_siren.dispose());
     super.dispose();
   }
 
@@ -122,6 +169,16 @@ class _DemoAlertScreenState extends ConsumerState<DemoAlertScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final a = ref.watch(demoAlertProvider(widget.alertId));
+    // Còi chỉ kêu khi cảnh báo còn mở; có người nhận (kể cả người khác) thì tắt ngay.
+    ref.listen(demoAlertProvider(widget.alertId), (_, next) {
+      final e = next.value;
+      if (e == null) return;
+      if (e.acked) {
+        unawaited(_siren.stop());
+      } else {
+        unawaited(_siren.start());
+      }
+    });
     final body = a.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (_, _) => Center(

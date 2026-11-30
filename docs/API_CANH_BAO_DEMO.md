@@ -27,6 +27,7 @@ Tại sao thiết kế thế này:
 - **Dùng lại đường push sẵn có** (cùng Edge Function, cùng FCM, cùng bảng mã thiết bị như SOS), nên không cần dịch vụ mới.
 - **Chống nhầm và chống dồn dập**: trùng `event_id` thì bỏ qua (module gọi lại khi mất mạng không làm đổ chuông hai lần); cùng nguồn và cùng loại cảnh báo trong 10 giây thì chặn.
 - Giống SOS: **bỏ qua tuỳ chọn thông báo và giờ yên tĩnh** của người nhận. Tiêu đề luôn có chữ `[DEMO]` để không ai tưởng là cảnh báo thật.
+- **Âm thanh**: từ app build 55, thông báo đi qua kênh Android `viegrand_alert` (còi dài ~24 giây trên luồng báo thức, rung, hiện trên màn hình khoá) và màn đỏ phát còi lặp tới khi có người nhận. Nếu người dùng tắt tiếng kênh "Cảnh báo khẩn cấp" trong cài đặt Android hoặc đang bật chế độ Không làm phiền, còi sẽ không kêu: đó là quyền của hệ điều hành. Khi app đang đóng, thông báo vẫn chỉ nằm ở khay thông báo (chưa tự bật màn đỏ).
 
 ## 2. Giao diện gọi
 
