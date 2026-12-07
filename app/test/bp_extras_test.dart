@@ -12,7 +12,7 @@ import 'package:vg_svthm/features/health/data/advice_speaker.dart';
 import 'package:vg_svthm/features/health/presentation/providers/health_providers.dart';
 import 'package:vg_svthm/shared/honorific.dart';
 
-import 'measure_charts_test.dart' show FakeRunner, FakeSpeaker, bigScreen, host;
+import 'measure_charts_test.dart' show FakeRunner, FakeSpeaker, bigScreen;
 
 class _SpeakOn extends SpeakAdviceNotifier {
   @override

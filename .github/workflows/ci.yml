@@ -6,7 +6,6 @@ on:
 jobs:
   flutter:
     runs-on: ubuntu-latest
-    if: ${{ hashFiles('app/pubspec.yaml') != '' }}
     defaults:
       run:
         working-directory: app
@@ -15,8 +14,10 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: 3.47.5
       - run: flutter pub get
-      - run: flutter analyze
+      # Gợi ý mức "info" không làm đỏ CI; lỗi và cảnh báo thì có.
+      - run: flutter analyze --no-fatal-infos
       - run: flutter test
   api:
     runs-on: ubuntu-latest
@@ -27,6 +28,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
       - run: npm install
       - run: npx tsc --noEmit
+      - run: npm test
