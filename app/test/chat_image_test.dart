@@ -120,6 +120,10 @@ void main() {
     await tester.tap(find.text('Chụp ảnh'));
     await tester.pumpAndSettle();
     expect(find.byType(Image), findsOneWidget);
+    // Chờ ảnh giải mã xong: trước đó ảnh xem trước rộng 0 nên nút "Bỏ ảnh" nằm ngoài vùng bấm (lỗi trên CI Linux).
+    final preview = find.byType(Image);
+    await tester.runAsync(() => precacheImage(tester.widget<Image>(preview).image, tester.element(preview), onError: (_, _) {}));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Bỏ ảnh'));
     await tester.pumpAndSettle();
     expect(find.byType(Image), findsNothing);

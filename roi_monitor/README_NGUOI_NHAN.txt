@@ -10,7 +10,8 @@ YEU CAU
 - Co mang Internet.
 
 CACH DUNG (lan dau)
-1. Giai nen ca thu muc, bam doi vao ViegrandROI.exe.
+1. Giai nen ca thu muc (vd. ra C:\ViegrandROI). Bam doi CAI_DAT.bat: no kiem tra card, camera, mang
+   va tao loi tat ngoai Desktop. Sau do mo loi tat (hoac ViegrandROI.exe).
    (Windows co the hoi "Windows protected your PC": bam "More info" -> "Run anyway".)
 2. Dien "Khoa canh bao" (nguoi giao may se gui). Dia chi he thong da dien san.
 3. Bam "1. Ve vung": cua so camera mo ra, chinh goc may, bam SPACE de chup.

@@ -734,28 +734,29 @@ async function stepCore(
         return mk({ action: 'answer', intent: 'chitchat', say: `Dạ, vậy ${hon} nghỉ ngơi nhé. Có gì ${hon} nói con ngay ạ.`, sayClass: 'other' });
       }
       task = null; // nói việc khác: coi như lệnh mới
-    } else
-    if (YES.test(t) && !input.lowConfidence) {
-      return mk({ action: 'execute', intent: task.intent, task, say: doneSay(task) });
-    }
-    const editWords = matchPrefixWords(t, EDIT_PREFIX);
-    if (editWords > 0 && task.intent === 'send_message') {
-      const rest = text.trim().split(/\s+/).slice(editWords).join(' ');
-      const content = cleanContent(rest.replace(/^(la|rang|nhu sau)\b[:, ]*/i, ''));
-      if (content.length >= 2) {
-        task.slots.content = content;
-        return progress(task, ui, hon, contacts, aliasPhrase, learnAlias);
+    } else {
+      if (YES.test(t) && !input.lowConfidence) {
+        return mk({ action: 'execute', intent: task.intent, task, say: doneSay(task) });
       }
-    }
-    if (NO.test(t) || editWords > 0) {
-      if (task.intent === 'send_message') {
-        delete task.slots.content;
-        return mk({ action: 'ask', intent: task.intent, task, pending: 'content', expects: 'free_text', say: S.askContent(hon), expectsReply: true });
+      const editWords = matchPrefixWords(t, EDIT_PREFIX);
+      if (editWords > 0 && task.intent === 'send_message') {
+        const rest = text.trim().split(/\s+/).slice(editWords).join(' ');
+        const content = cleanContent(rest.replace(/^(la|rang|nhu sau)\b[:, ]*/i, ''));
+        if (content.length >= 2) {
+          task.slots.content = content;
+          return progress(task, ui, hon, contacts, aliasPhrase, learnAlias);
+        }
       }
-      return mk({ action: 'cancel', say: task.intent === 'record_bp' ? `Dạ, con chưa ghi. ${cap(hon)} đọc lại số đo giúp con nhé.` : S.cancelled() });
+      if (NO.test(t) || editWords > 0) {
+        if (task.intent === 'send_message') {
+          delete task.slots.content;
+          return mk({ action: 'ask', intent: task.intent, task, pending: 'content', expects: 'free_text', say: S.askContent(hon), expectsReply: true });
+        }
+        return mk({ action: 'cancel', say: task.intent === 'record_bp' ? `Dạ, con chưa ghi. ${cap(hon)} đọc lại số đo giúp con nhé.` : S.cancelled() });
+      }
+      // Trả lời khác ("gửi cho Lan đi"...): để NLU xử lý như lệnh mới.
+      task = null;
     }
-    // Trả lời khác ("gửi cho Lan đi"...): để NLU xử lý như lệnh mới.
-    task = null;
   }
 
   // 4) đang chờ nội dung tin nhắn: toàn bộ câu là nội dung, KHÔNG phân loại ý định

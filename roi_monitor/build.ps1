@@ -18,7 +18,7 @@ foreach ($m in "yolo11m.pt", "yolo11n.pt") {
     $src = if (Test-Path $m) { $m } elseif (Test-Path "..\$m") { "..\$m" } else { $null }
     if ($src) { Copy-Item $src $out } else { Write-Warning "Khong thay $m" }
 }
-Copy-Item README_NGUOI_NHAN.txt $out -ErrorAction SilentlyContinue
+Copy-Item README_NGUOI_NHAN.txt, CAI_DAT.bat, CAI_DAT.ps1 $out
 # config mau (khoa de trong; dien khi giao may)
 if (Test-Path "config.json") { Copy-Item config.json $out }
 Write-Host "Xong: $out"

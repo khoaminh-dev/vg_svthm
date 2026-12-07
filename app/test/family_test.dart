@@ -25,9 +25,7 @@ import 'package:vg_svthm/features/health/presentation/providers/health_providers
 import 'package:vg_svthm/features/meds/domain/meds_models.dart';
 import 'package:vg_svthm/features/meds/presentation/meds_providers.dart';
 import 'package:vg_svthm/features/profile/data/phone_repository.dart';
-import 'package:vg_svthm/features/profile/data/phone_repository.dart';
 import 'package:vg_svthm/features/push/push_service.dart';
-import 'package:vg_svthm/features/safety/presentation/sos_widgets.dart' show phoneLauncherProvider;
 import 'package:vg_svthm/features/safety/presentation/sos_widgets.dart' show phoneLauncherProvider;
 
 import 'health_test.dart' show FakeHealthRepository;
