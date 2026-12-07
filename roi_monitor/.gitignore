@@ -1,0 +1,12 @@
+.alert_key
+alert.env
+config.json
+rois.json
+status.json
+*.pt
+build_env/
+build/
+dist/
+*.spec
+roi_monitor.log
+__pycache__/

@@ -103,7 +103,7 @@ def is_acked(event_id):
     return r.status_code == 200 and r.json().get("acked") is True
 ```
 
-**Client Python có sẵn** (nhánh ROI, thư mục `roi_monitor/` của checkout `viegrand_svthm`, chưa chạy với máy chủ thật): `alert_client.py` (`AlertClient.from_env()`, `.trigger(...)`, `.status(...)`, `AlertManager`), test `test_alert_client.py`. Bật bằng `python roi_monitor.py run --alert --camera-name "..."` (thêm `--alert-dry-run` để thử, cần đặt `ALERT_URL` và `ALERT_API_KEY`). Hiện module luôn gửi `kind: "danger"`, chỉ gửi khi DANGER kéo dài ≥ 5 giây, poll status mỗi 2 giây, quá 120 giây chưa ai nhận thì gửi event mới. Đã nhận rồi mà người vẫn nguy hiểm thì module im lặng cho tới khi hết nguy hiểm (chưa có "nhắc lại").
+**Client Python có sẵn** (thư mục `roi_monitor/` của repo này; đã gửi thử với máy chủ thật ngày 30/11): `alert_client.py` (`AlertClient.from_env()`, `.trigger(...)`, `.status(...)`, `AlertManager`), test `test_alert_client.py`. Bật bằng `python roi_monitor.py run --alert --camera-name "..."` (thêm `--alert-dry-run` để thử; địa chỉ và khoá lấy từ `ALERT_URL`/`ALERT_API_KEY` hoặc `config.json`). Bản Windows có cửa sổ thiết lập: `viegrand_roi.py`, đóng gói bằng `build.ps1` ra `ViegrandROI.exe`. Hiện module luôn gửi `kind: "danger"`, chỉ gửi khi DANGER kéo dài ≥ 5 giây, poll status mỗi 2 giây, quá 120 giây chưa ai nhận thì gửi event mới. Đã nhận rồi mà người vẫn nguy hiểm thì module im lặng cho tới khi hết nguy hiểm (chưa có "nhắc lại").
 
 Khuyến nghị cho bên gọi: chỉ gọi khi `DANGER` kéo dài quá N giây (xem THIET_KE.md của `roi_monitor`, mục "Báo động"), dùng `event_id` cố định cho cùng một sự kiện để thử lại an toàn, và coi `429` là bình thường.
 

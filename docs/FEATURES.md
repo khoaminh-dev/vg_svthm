@@ -57,6 +57,7 @@ Chi tiết từng màn hình, hành động và ý định của Vy: [APP_MAP.md
 | Tóm tắt cuối ngày, giờ yên tĩnh, cài đặt thông báo | ✅ |
 | Cảnh báo khẩn cấp DEMO từ module ngoài (màn đỏ có còi lặp, "Tôi đã nhận", gọi 115) + công tắc nhận ở Hồ sơ + kênh thông báo riêng có còi | 🧪 |
 | Camera giám sát (demo, cờ `camera` mặc định tắt) | ✅ (demo) |
+| Chương trình Windows `ViegrandROI` (`roi_monitor/`: webcam + YOLO, 2 vùng, gửi cảnh báo DEMO) | 🧪 chưa thử trên máy khác |
 
 ## 6. Vy (trợ lý giọng nói)
 | Tính năng | Trạng thái |
@@ -79,7 +80,7 @@ Chi tiết từng màn hình, hành động và ý định của Vy: [APP_MAP.md
 | Nhớ người dùng nghe gì (trên máy), "xem tiếp", "mở như mọi khi", rào nội dung sức khoẻ | 🧪 |
 | Nhạc nhường chỗ cho Vy và việc khẩn (hạ 20%, tạm dừng, dừng hẳn khi SOS) | 🧪 |
 | Vy chủ động gợi ý đúng giờ quen nghe | 🧪 |
-| Người thân xem tóm tắt nghe gì, bao lâu (cần chạy migration 0036) | ⬜ **0036 chưa chạy trên Supabase** |
+| Người thân xem tóm tắt nghe gì, bao lâu (migration 0036 đã chạy) | 🧪 |
 | Danh sách nguồn tin sức khoẻ đã duyệt (`healthStrictAllowlist`) | ⬜ chờ chủ dự án và bác sĩ duyệt |
 
 ## 8. Gói và phát hành
