@@ -36,7 +36,15 @@ else { Write-Bad "Khong thay camera nao. Cam webcam hoac bat camera cua laptop."
 # 4. Mang, khoa canh bao, dien thoai nhan (gui thu kieu KHONG ban that)
 try {
     $cfg = Get-Content (Join-Path $dir 'config.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-    if (-not $cfg.alert_key) { Write-Bad "config.json chua co khoa canh bao: mo chuong trinh va dien vao." }
+    if (-not $cfg.alert_key) {
+        # Ban tai tu GitHub khong kem khoa: hoi mot lan roi luu vao config.json (UTF-8 khong BOM).
+        $k = (Read-Host "Dan KHOA CANH BAO roi bam Enter (de trong de bo qua)").Trim()
+        if ($k) {
+            $cfg.alert_key = $k
+            [IO.File]::WriteAllText((Join-Path $dir 'config.json'), ($cfg | ConvertTo-Json), (New-Object Text.UTF8Encoding($false)))
+        }
+    }
+    if (-not $cfg.alert_key) { Write-Bad "Chua co khoa canh bao: chay lai CAI_DAT.bat hoac dien trong chuong trinh." }
     else {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         $body = @{ event_id = "check-$([guid]::NewGuid().ToString('N').Substring(0,10))"; kind = 'test'; dry_run = $true } | ConvertTo-Json
