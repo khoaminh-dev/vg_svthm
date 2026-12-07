@@ -270,3 +270,12 @@ test('tạm biệt trong lúc đang chờ xác nhận: chào rồi kết thúc p
   assert.equal(d.intent, 'goodbye');
   assert.match(d.say, /chào/);
 });
+
+test('đang hỏi cấp cứu, trả lời kiểu khác ("chưa", "sai rồi", "không phải") → không sập, coi là lệnh mới', async () => {
+  const st: DState = { task: { intent: 'emergency_check', slots: {} }, expects: 'yes_no' };
+  const nlu: Nlu = async () => ({ intent: 'chitchat', recipient: '', content: '', feature: '', say: 'Dạ.' });
+  for (const text of ['chưa', 'sai rồi', 'không phải', 'sửa lại là nhắn cho Lan']) {
+    const d = await step({ text, state: st, ui }, nlu);
+    assert.ok(d.action, text);
+  }
+});
