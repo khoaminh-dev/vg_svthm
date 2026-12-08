@@ -80,13 +80,24 @@ class MainActivity : FlutterActivity() {
         alert.setMethodCallHandler { call, result ->
             when (call.method) {
                 "screen" -> {
-                    val on = call.argument<Boolean>("on") == true
-                    setAlertScreen(on)
-                    // Màn đỏ đã mở và tự hú: tắt còi nền, dọn thông báo còn lại.
-                    if (on) {
-                        stopService(Intent(this, AlertSirenService::class.java))
-                        getSystemService(NotificationManager::class.java).cancel(AlertReceiver.PLAIN_ID)
+                    setAlertScreen(call.argument<Boolean>("on") == true)
+                    result.success(null)
+                }
+                // Màn đỏ điều khiển còi: bật (hoặc giữ) khi cảnh báo còn mở, tắt khi đã có người nhận hoặc rời màn.
+                "siren" -> {
+                    val i = Intent(this, AlertSirenService::class.java)
+                    if (call.argument<Boolean>("on") == true) {
+                        i.putExtra(AlertReceiver.EXTRA_ID, call.argument<String>("id") ?: "")
+                            .putExtra("title", "Cảnh báo khẩn cấp")
+                            .putExtra("body", "Bấm \"Tôi đã nhận\" để tắt còi.")
+                        try {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(i) else startService(i)
+                        } catch (_: Exception) {
+                        }
+                    } else {
+                        stopService(i)
                     }
+                    getSystemService(NotificationManager::class.java).cancel(AlertReceiver.PLAIN_ID)
                     result.success(null)
                 }
                 "pending" -> {

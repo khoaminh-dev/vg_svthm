@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vg_svthm/core/theme/app_theme.dart';
@@ -30,6 +31,25 @@ Widget host({required DemoAlert? Function() current, List<String>? acks, List<St
 );
 
 void main() {
+  testWidgets('còi nền: bật khi cảnh báo còn mở, tắt khi bấm Tôi đã nhận', (t) async {
+    final calls = <String>[];
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('vg.alert'), (c) async {
+      if (c.method == 'siren') calls.add('${(c.arguments as Map)['on']}:${(c.arguments as Map)['id']}');
+      return null;
+    });
+    addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('vg.alert'), null));
+    var acked = false;
+    await t.pumpWidget(host(current: () => alert(acked: acked, byMe: acked)));
+    await t.pump();
+    expect(calls, ['true:a1']);
+    acked = true;
+    await t.tap(find.byKey(const Key('demo-alert-ack')));
+    await t.pump();
+    await t.pump();
+    expect(calls.last, 'false:a1');
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('cảnh báo đang mở: hiện nội dung, nút nhận và gọi 115', (t) async {
     final dialed = <String>[];
     await t.pumpWidget(host(current: () => alert(), dialed: dialed));

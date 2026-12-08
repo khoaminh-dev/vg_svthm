@@ -18,7 +18,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 
 // Còi cảnh báo khẩn cấp: tự phát lặp trên luồng BÁO THỨC (không phụ thuộc âm thông báo của máy), rung,
-// tạm kéo âm lượng báo thức lên tối đa. Dừng khi mở màn đỏ, bấm "Tắt còi", hoặc sau 60 giây.
+// tạm kéo âm lượng báo thức lên tối đa. Dừng khi có người nhận, rời màn đỏ, bấm "Tắt còi", hoặc sau 3 phút.
 class AlertSirenService : Service() {
     private var player: MediaPlayer? = null
     private var oldVolume: Int? = null
@@ -129,6 +129,6 @@ class AlertSirenService : Service() {
     companion object {
         const val ACTION_STOP = "com.viegrand.vg_svthm.STOP_SIREN"
         private const val NOTE_ID = 4301
-        private const val MAX_MS = 60_000L
+        private const val MAX_MS = 180_000L
     }
 }

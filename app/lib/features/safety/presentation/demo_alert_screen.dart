@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:just_audio/just_audio.dart';
 
 import '../../../core/errors/app_failure.dart';
 import '../../../core/router/routes.dart';
@@ -71,11 +70,14 @@ final demoAlertAckProvider = Provider<Future<void> Function(String)>(
   },
 );
 
-/// Còi báo động của màn cảnh báo: phát lặp tới khi có người nhận, giữ màn hình sáng và hiện trên màn hình khoá.
-/// Mọi lỗi (máy không có âm thanh, chạy trong test) đều bị bỏ qua: màn đỏ vẫn hoạt động.
+/// Còi báo động của màn cảnh báo: dùng CHÍNH còi nền của Android (`AlertSirenService`, âm lượng báo thức), hú liên tục
+/// tới khi có người nhận hoặc rời màn; đồng thời giữ màn hình sáng và hiện trên màn hình khoá.
+/// Mọi lỗi (nền tảng khác Android, chạy trong test) đều bị bỏ qua: màn đỏ vẫn hoạt động.
 class AlertSiren {
+  AlertSiren(this.alertId);
+
   static const _ch = MethodChannel('vg.alert');
-  AudioPlayer? _player;
+  final String alertId;
   bool _on = false;
 
   bool get isOn => _on;
@@ -83,35 +85,20 @@ class AlertSiren {
   Future<void> start() async {
     if (_on) return;
     _on = true;
-    try {
-      await _ch.invokeMethod<void>('screen', {'on': true});
-    } catch (_) {}
-    try {
-      final p = _player ??= AudioPlayer();
-      await p.setAsset('assets/sounds/alert_siren.wav');
-      await p.setLoopMode(LoopMode.one);
-      await p.setVolume(1.0);
-      unawaited(p.play());
-    } catch (_) {}
+    await _send(true);
   }
 
+  /// Luôn gửi lệnh tắt: còi nền có thể đang kêu dù màn này chưa từng bật (người khác đã nhận trước).
   Future<void> stop() async {
-    if (!_on) return;
     _on = false;
-    try {
-      await _player?.stop();
-    } catch (_) {}
-    try {
-      await _ch.invokeMethod<void>('screen', {'on': false});
-    } catch (_) {}
+    await _send(false);
   }
 
-  Future<void> dispose() async {
-    await stop();
+  Future<void> _send(bool on) async {
     try {
-      await _player?.dispose();
+      await _ch.invokeMethod<void>('screen', {'on': on});
+      await _ch.invokeMethod<void>('siren', {'on': on, 'id': alertId});
     } catch (_) {}
-    _player = null;
   }
 }
 
@@ -129,7 +116,7 @@ class _DemoAlertScreenState extends ConsumerState<DemoAlertScreen> {
   Timer? _poll;
   Timer? _buzz;
   bool _busy = false;
-  final _siren = AlertSiren();
+  late final _siren = AlertSiren(widget.alertId);
 
   @override
   void initState() {
@@ -147,7 +134,7 @@ class _DemoAlertScreenState extends ConsumerState<DemoAlertScreen> {
   void dispose() {
     _poll?.cancel();
     _buzz?.cancel();
-    unawaited(_siren.dispose());
+    unawaited(_siren.stop());
     super.dispose();
   }
 
