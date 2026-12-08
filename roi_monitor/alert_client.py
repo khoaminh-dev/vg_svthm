@@ -191,7 +191,7 @@ class AlertManager:
         if code == 200:
             ep.sent, ep.sent_at, ep.last_send_at, ep.next_poll = True, now, now, now + POLL_SEC
             dup = " (event_id da gui truoc do)" if data.get("duplicate") else ""
-            self._note(ep, f"Da gui {ep.event_id}, nguoi nhan: {data.get('recipients')}{dup}")
+            self._note(ep, f"Da gui {ep.event_id}, nguoi nhan: {data.get('recipients')}{dup}, anh: {'co' if image else 'khong'}, may chu luu anh: {data.get('image_saved')}")
         elif code == 429:
             wait = float(data.get("retry_after", MIN_RESEND_SEC))
             ep.next_try = now + wait

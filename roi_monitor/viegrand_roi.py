@@ -99,6 +99,7 @@ def gui():
         return proc["p"] is not None and proc["p"].poll() is None
 
     def spawn(*args):
+        args = [str(a) for a in args]   # config.json co the chua so (imgsz, conf...)
         flags = 0x08000000 if sys.platform == "win32" else 0    # CREATE_NO_WINDOW
         log = open(LOG_FILE, "a", encoding="utf-8", buffering=1)
         log.write(f"\n=== {time.strftime('%Y-%m-%d %H:%M:%S')} {' '.join(args)} ===\n")
@@ -162,7 +163,7 @@ def gui():
         if not c["beep"]:
             args.append("--no-beep")
         proc["p"] = spawn(*args)
-        note_var.set("Đang chạy. Cửa sổ camera: Q thoát, H ẩn/hiện vùng.")
+        note_var.set("Đang chạy. Cửa sổ camera: Q thoát.")
         refresh_buttons()
 
     def do_stop():

@@ -284,15 +284,10 @@ def run_mode(args):
     analyzing_since = None
     last_print = None
     ui = {"show_roi": not args.hide_roi}  # an/hien vung (vung van hoat dong khi an)
-    win = "ROI monitor (Q: thoat, H: an/hien vung)"
-    btn = (w - 190, 50, w - 10, 92)       # nut an/hien: x1, y1, x2, y2
+    win = "ROI monitor"
 
     if not args.headless:
-        def on_mouse(event, x, y, *_):
-            if event == cv2.EVENT_LBUTTONDOWN and btn[0] <= x <= btn[2] and btn[1] <= y <= btn[3]:
-                ui["show_roi"] = not ui["show_roi"]
         cv2.namedWindow(win)
-        cv2.setMouseCallback(win, on_mouse)
 
     while True:
         ok, frame = cap.read()
@@ -354,12 +349,7 @@ def run_mode(args):
         if writer:
             writer.write(frame)          # video ghi ra khong co nut bam
         if not args.headless:
-            view = frame.copy()
-            cv2.rectangle(view, btn[:2], btn[2:], (50, 50, 50), -1)
-            cv2.rectangle(view, btn[:2], btn[2:], (255, 255, 255), 1)
-            cv2.putText(view, "An ROI [H]" if ui["show_roi"] else "Hien ROI [H]", (btn[0] + 12, btn[1] + 28),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
-            cv2.imshow(win, view)
+            cv2.imshow(win, frame)
             k = cv2.waitKey(1) & 0xFF
             if k in (ord("q"), 27):
                 break
@@ -401,7 +391,7 @@ def main():
     r.add_argument("--camera-name", default="Webcam", help="ten camera hien trong tin bao dong (toi da 60 ky tu)")
     r.add_argument("--no-beep", action="store_true", help="khong keu chuong tren may tinh")
     r.add_argument("--alert-dry-run", action="store_true", help="gui kem dry_run:true (may chu khong gui that)")
-    r.add_argument("--hide-roi", action="store_true", help="khoi dong o che do an vung (bam H hoac nut de hien)")
+    r.add_argument("--hide-roi", action="store_true", help="khoi dong o che do an vung (bam H de hien)")
     r.add_argument("--save", default=None, help="ghi video ket qua ra file .mp4")
     r.add_argument("--headless", action="store_true", help="khong mo cua so")
     r.set_defaults(fn=run_mode)
