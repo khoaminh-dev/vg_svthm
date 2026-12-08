@@ -34,7 +34,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
     if (r.error === 'no_target') return void res.status(404).json(r);
     if (r.error === 'cooldown') return void res.status(429).json(r);
-    return void res.status(200).json({ ...r, event_id: a.eventId });
+    let imageSaved = false;
+    if (r.id && a.image) {
+      try {
+        await dbRpc('demo_alert_set_image', { p_id: r.id, p_image: a.image });
+        imageSaved = true;
+      } catch (e) {
+        console.error('alert_image', e instanceof Error ? e.message : e); // cảnh báo đã gửi, thiếu ảnh vẫn tính là thành công
+      }
+    }
+    return void res.status(200).json({ ...r, event_id: a.eventId, ...(a.image ? { image_saved: imageSaved } : {}) });
   } catch (e) {
     console.error('alert_trigger', e instanceof Error ? e.message : e);
     return void res.status(502).json({ error: 'upstream' });

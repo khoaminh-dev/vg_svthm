@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,8 +23,9 @@ DemoAlert alert({bool acked = false, bool byMe = false, String kind = 'fall'}) =
   ackedByName: acked && !byMe ? 'Lan' : null,
 );
 
-Widget host({required DemoAlert? Function() current, List<String>? acks, List<String>? dialed}) => ProviderScope(
+Widget host({required DemoAlert? Function() current, List<String>? acks, List<String>? dialed, Uint8List? image}) => ProviderScope(
   overrides: [
+    demoAlertImageProvider.overrideWith((ref, id) async => image),
     demoAlertProvider.overrideWith((ref, id) async => current()),
     demoAlertAckProvider.overrideWithValue((id) async => acks?.add(id)),
     phoneLauncherProvider.overrideWithValue((n) async => dialed?.add(n)),
@@ -31,6 +34,19 @@ Widget host({required DemoAlert? Function() current, List<String>? acks, List<St
 );
 
 void main() {
+  testWidgets('có ảnh camera thì hiện ngay trên màn đỏ, không có thì thôi', (t) async {
+    final png = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+XDSwAAAABJRU5ErkJggg==');
+    await t.pumpWidget(host(current: () => alert(), image: png));
+    await t.pump();
+    await t.pump();
+    expect(find.byKey(const Key('demo-alert-image')), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(host(current: () => alert()));
+    await t.pump();
+    expect(find.byKey(const Key('demo-alert-image')), findsNothing);
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('còi nền: bật khi cảnh báo còn mở, tắt khi bấm Tôi đã nhận', (t) async {
     final calls = <String>[];
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('vg.alert'), (c) async {

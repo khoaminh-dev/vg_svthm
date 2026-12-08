@@ -19,6 +19,7 @@ Hanh vi (AlertManager):
   * 401 / 404 no_target / 503 alert_disabled la loi cau hinh: chi ghi log, van keu chuong cuc bo.
   * Moi request timeout 8 giay; moi loi deu duoc bat, khong lam sap chuong trinh.
 """
+import base64
 import json
 import os
 import sys
@@ -74,11 +75,13 @@ class AlertClient:
         except (urllib.error.URLError, OSError, ValueError) as e:   # mang / timeout / URL hong
             return 0, {"error": "network", "detail": type(e).__name__}
 
-    def trigger(self, event_id, kind, message, camera, dry_run=False):
+    def trigger(self, event_id, kind, message, camera, dry_run=False, image=None):
         body = {"event_id": event_id, "kind": kind, "message": message[:200],
                 "camera": camera[:60], "source": SOURCE}
         if dry_run:
             body["dry_run"] = True
+        if image:
+            body["image"] = base64.b64encode(image).decode("ascii")
         return self._request("POST", "/api/alert/trigger", body)
 
     def status(self, event_id):
@@ -114,6 +117,7 @@ class AlertManager:
         self.dry_run = dry_run
         self._log = log or (lambda m: print(f"[alert {time.strftime('%H:%M:%S')}] {m}", flush=True))
         self._clock = clock
+        self.snapshot = None            # ham tra ve anh JPEG (bytes) cua khung hinh hien tai, hoac None
         self._lock = threading.Lock()
         self._danger_since = None
         self._ep = None
@@ -176,7 +180,14 @@ class AlertManager:
 
     def _send(self, ep, now):
         text = "Phát hiện tình huống nguy hiểm, cần kiểm tra ngay"
-        code, data = self.client.trigger(ep.event_id, "danger", text, self.camera, self.dry_run)
+        image = None
+        if self.snapshot:
+            try:
+                image = self.snapshot()
+            except Exception as e:                  # khong co anh thi van phai gui canh bao
+                self._log(f"Khong chup duoc anh: {type(e).__name__}")
+        extra = {"image": image} if image else {}
+        code, data = self.client.trigger(ep.event_id, "danger", text, self.camera, self.dry_run, **extra)
         if code == 200:
             ep.sent, ep.sent_at, ep.last_send_at, ep.next_poll = True, now, now, now + POLL_SEC
             dup = " (event_id da gui truoc do)" if data.get("duplicate") else ""

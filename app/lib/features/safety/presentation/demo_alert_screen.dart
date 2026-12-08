@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -61,6 +62,16 @@ final demoAlertProvider = FutureProvider.autoDispose.family<DemoAlert?, String>(
   final r = await ref.watch(supabaseClientProvider).rpc('demo_alert_mine', params: {'p_id': id});
   if (r is Map) return DemoAlert.fromJson(Map<String, dynamic>.from(r));
   return null;
+});
+
+/// Ảnh camera chụp lúc phát hiện (chỉ người nhận đọc được); null nếu không có hoặc đọc lỗi.
+final demoAlertImageProvider = FutureProvider.autoDispose.family<Uint8List?, String>((ref, id) async {
+  try {
+    final r = await ref.watch(supabaseClientProvider).rpc('demo_alert_image', params: {'p_id': id});
+    return r is String && r.isNotEmpty ? base64Decode(r) : null;
+  } catch (_) {
+    return null;
+  }
 });
 
 /// Ghi "đã nhận" lên máy chủ (ghi đè được khi kiểm thử). Người đầu tiên bấm được ghi nhận.
@@ -126,7 +137,12 @@ class _DemoAlertScreenState extends ConsumerState<DemoAlertScreen> {
       if (mounted && _open) HapticFeedback.heavyImpact();
     });
     _poll = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (mounted) ref.invalidate(demoAlertProvider(widget.alertId));
+      if (!mounted) return;
+      ref.invalidate(demoAlertProvider(widget.alertId));
+      // Ảnh có thể tới sau thông báo vài giây: hỏi lại cho tới khi có.
+      if (ref.read(demoAlertImageProvider(widget.alertId)).value == null) {
+        ref.invalidate(demoAlertImageProvider(widget.alertId));
+      }
     });
   }
 
@@ -156,6 +172,7 @@ class _DemoAlertScreenState extends ConsumerState<DemoAlertScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final a = ref.watch(demoAlertProvider(widget.alertId));
+    final image = ref.watch(demoAlertImageProvider(widget.alertId)).value;
     // Còi chỉ kêu khi cảnh báo còn mở; có người nhận (kể cả người khác) thì tắt ngay.
     ref.listen(demoAlertProvider(widget.alertId), (_, next) {
       final e = next.value;
@@ -183,6 +200,10 @@ class _DemoAlertScreenState extends ConsumerState<DemoAlertScreen> {
           key: Key(e.acked ? 'demo-alert-acked' : 'demo-alert-open'),
           padding: const EdgeInsets.all(AppSpacing.md),
           children: [
+            if (image != null) ...[
+              _CameraShot(image),
+              const SizedBox(height: AppSpacing.md),
+            ],
             Container(
               padding: const EdgeInsets.all(AppSpacing.lg),
               decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(24)),
@@ -252,6 +273,39 @@ class _DemoAlertScreenState extends ConsumerState<DemoAlertScreen> {
         ),
       ),
       body: SafeArea(child: body),
+    );
+  }
+}
+
+/// Ảnh từ camera; chạm để phóng to.
+class _CameraShot extends StatelessWidget {
+  const _CameraShot(this.bytes);
+
+  final Uint8List bytes;
+
+  @override
+  Widget build(BuildContext context) {
+    final picture = Image.memory(
+      bytes,
+      fit: BoxFit.contain,
+      gaplessPlayback: true,
+      semanticLabel: 'Ảnh từ camera lúc phát hiện',
+      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+    );
+    return GestureDetector(
+      key: const Key('demo-alert-image'),
+      onTap: () => showDialog<void>(
+        context: context,
+        builder: (c) => GestureDetector(
+          onTap: () => Navigator.of(c).pop(),
+          child: InteractiveViewer(maxScale: 5, child: Center(child: picture)),
+        ),
+      ),
+      // Giữ sẵn chỗ để màn không nhảy khi ảnh giải mã xong.
+      child: AspectRatio(
+        aspectRatio: 4 / 3,
+        child: ClipRRect(borderRadius: BorderRadius.circular(16), child: ColoredBox(color: Colors.black, child: picture)),
+      ),
     );
   }
 }

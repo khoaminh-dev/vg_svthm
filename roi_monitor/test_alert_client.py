@@ -30,6 +30,22 @@ def run(m, state, t0, t1, dt=1.0):
         t += dt
 
 
+def test_snapshot_gui_kem_va_loi_chup_khong_chan_canh_bao():
+    got = []
+
+    class C(FakeClient):
+        def trigger(self, event_id, kind, message, camera, dry_run=False, image=None):
+            got.append(image)
+            return super().trigger(event_id, kind, message, camera, dry_run)
+
+    for snap, want in ((lambda: b"JPEG", b"JPEG"), (lambda: 1 / 0, None), (None, None)):
+        c = C()
+        m = AlertManager(c, after_sec=5, beep=False, log=lambda s: None)
+        m.snapshot = snap
+        run(m, "DANGER", 0, 6)
+        assert c.triggers and got[-1] == want
+
+
 def test_threshold():
     c, m = make()
     run(m, "DANGER", 0, 4)

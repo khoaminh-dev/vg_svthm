@@ -240,3 +240,18 @@ test('status: chờ nhận, đã nhận, không thấy, lỗi dữ liệu', asyn
   s = stubRpc({}, 500);
   try { assert.equal((await runStatus({ key: KEY, query: { event_id: 'roi-12345' } })).code, 502); } finally { s.restore(); }
 });
+
+test('ảnh kèm cảnh báo: nhận JPEG base64 nhỏ; ảnh sai hoặc quá lớn thì bỏ ảnh, vẫn gửi cảnh báo', () => {
+  const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 1)]).toString('base64');
+  const of = (image: unknown) => {
+    const r = parseAlert({ image });
+    assert.ok(r.ok);
+    return r.ok ? r.v.image : 'x';
+  };
+  assert.equal(of(jpg), jpg);
+  assert.equal(of(undefined), null);
+  assert.equal(of(123), null);
+  assert.equal(of(Buffer.alloc(300, 1).toString('base64')), null, 'không phải JPEG');
+  assert.equal(of(jpg + '<script>'), null);
+  assert.equal(of('/9j/' + 'A'.repeat(400_004)), null, 'quá lớn');
+});

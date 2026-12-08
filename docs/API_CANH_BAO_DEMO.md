@@ -28,6 +28,7 @@ Tại sao thiết kế thế này:
 - **Chống nhầm và chống dồn dập**: trùng `event_id` thì bỏ qua (module gọi lại khi mất mạng không làm đổ chuông hai lần); cùng nguồn và cùng loại cảnh báo trong 10 giây thì chặn.
 - Giống SOS: **bỏ qua tuỳ chọn thông báo và giờ yên tĩnh** của người nhận. Tiêu đề luôn có chữ `[DEMO]` để không ai tưởng là cảnh báo thật.
 - **Âm thanh** (từ app build 56): máy chủ gửi tin chỉ có dữ liệu (`dataOnly`, hết hạn sau 120 giây); `AlertReceiver` trên Android nhận thẳng và `AlertSirenService` tự phát còi lặp ngay, kể cả khi app đang đóng: luồng báo thức, kéo âm lượng báo thức lên tối đa rồi trả lại, rung, bật màn hình đang khoá. Từ build 57: mở màn đỏ còi **vẫn hú**, chỉ dừng khi có người nhận, rời màn đỏ, bấm "Tắt còi" hoặc sau 3 phút. Không kêu nếu app bị **buộc dừng** trong Cài đặt, hoặc hãng máy chặn app tự khởi chạy. App cũ hơn build 56 sẽ **không hiện gì** khi đang đóng.
+- **Ảnh kèm theo**: trường tuỳ chọn `image` = JPEG mã base64, tối đa 300 KB. Ảnh sai hoặc quá lớn thì bị bỏ, cảnh báo vẫn gửi; trả lời có `image_saved`. Chỉ người nhận cảnh báo xem được; ảnh cũ hơn 1 ngày bị xoá khi có ảnh mới. `roi_monitor` tự chụp khung hình đã vẽ khung người.
 
 ## 2. Giao diện gọi
 
