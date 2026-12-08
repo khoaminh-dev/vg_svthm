@@ -8,6 +8,9 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <!-- Còi cảnh báo khẩn cấp: kêu ngay cả khi app đang đóng -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <uses-permission android:name="android.permission.CAMERA"/>
     <!-- SOS: gửi kèm vị trí để người thân biết tìm ở đâu -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
@@ -23,6 +26,12 @@
         android:label="Viegrand"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <service android:name=".AlertSirenService" android:exported="false" android:foregroundServiceType="mediaPlayback"/>
+        <receiver android:name=".AlertReceiver" android:exported="true" android:permission="com.google.android.c2dm.permission.SEND">
+            <intent-filter>
+                <action android:name="com.google.android.c2dm.intent.RECEIVE"/>
+            </intent-filter>
+        </receiver>
         <!-- Thông báo đẩy dùng kênh này (tạo trong MainActivity) -->
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">

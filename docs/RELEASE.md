@@ -1,6 +1,6 @@
 # Phát hành bản cập nhật cho người test (Android)
 
-Cập nhật: 27/11/2026. Bản mới nhất trong mã: `1.0.54+55`. Trên Supabase, `app_versions`: `android` = build 55, `android_preview` = build 47.
+Cập nhật: 08/12/2026. Bản mới nhất trong mã: `1.0.55+56`. Trên Supabase, `app_versions`: `android` = build 56, `android_preview` = build 47.
 
 App tự hỏi bảng `app_versions` lúc mở. Có bản mới thì hiện hộp thoại, bấm "Cập nhật" sẽ tải APK và mở trình cài của Android.
 

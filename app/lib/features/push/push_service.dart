@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/router/app_router.dart';
 import '../../core/router/routes.dart';
@@ -13,6 +15,8 @@ import '../auth/presentation/providers/auth_providers.dart';
 /// Chỉ chạy sau [start] (gọi từ main). Khi chưa khởi tạo Firebase (ví dụ trong test) mọi hàm đều không làm gì.
 class PushService {
   PushService(this._ref);
+
+  static const _alertChannel = MethodChannel('vg.alert');
 
   final Ref _ref;
   bool _started = false;
@@ -36,6 +40,13 @@ class PushService {
     try {
       final first = await fm.getInitialMessage();
       if (first != null) _onOpened(first);
+    } catch (_) {}
+    // Mở app từ còi/thông báo cảnh báo khẩn cấp (do Android tự dựng, không qua FCM).
+    _alertChannel.setMethodCallHandler((call) async {
+      if (call.method == 'open') _onAlert(call.arguments);
+    });
+    try {
+      _onAlert(await _alertChannel.invokeMethod<String>('pending'));
     } catch (_) {}
     _refreshSub = fm.onTokenRefresh.listen((t) {
       _token = t;
@@ -90,14 +101,31 @@ class PushService {
     if (_ref.read(currentUserProvider) != null) _flushPending();
   }
 
+  void _onAlert(Object? id) {
+    if (id is! String || id.isEmpty) return;
+    _pendingPath = Routes.demoAlertFor(id);
+    _flushPending();
+  }
+
   void _flushPending() {
     final path = _pendingPath;
     if (path == null || _ref.read(currentUserProvider) == null) return;
     _pendingPath = null;
     // Chờ router dựng xong trang chủ rồi mới đẩy màn đích lên trên.
     Future<void>.delayed(const Duration(milliseconds: 600), () {
-      _ref.read(routerProvider).push(path);
+      final router = _ref.read(routerProvider);
+      // Màn cảnh báo này đang mở rồi thì không chồng thêm (còi không phát hai lần).
+      if (path.startsWith(Routes.demoAlertFor('')) && path == _topPath(router)) return;
+      router.push(path);
     });
+  }
+
+  static String? _topPath(GoRouter router) {
+    try {
+      return router.state.uri.toString();
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Màn cần mở khi bấm một thông báo (theo `data` của FCM), hoặc null nếu chỉ cần mở app.
