@@ -13,6 +13,8 @@ export type AlertInput = {
   camera: string;
   labels: string[] | null;
   dry: boolean;
+  /** Ảnh JPEG (base64) chụp lúc phát hiện; null nếu không gửi hoặc ảnh không hợp lệ. */
+  image: string | null;
 };
 
 const LABEL = /^[a-z0-9_-]{2,30}$/;
@@ -74,7 +76,16 @@ export function parseAlert(b: Record<string, unknown> | null): Parsed {
 
   if (b.dry_run !== undefined && typeof b.dry_run !== 'boolean') return { ok: false, error: 'bad_dry_run' };
 
-  return { ok: true, v: { eventId, source, kind: kind as AlertKind, message, camera, labels, dry: b.dry_run === true } };
+  return { ok: true, v: { eventId, source, kind: kind as AlertKind, message, camera, labels, dry: b.dry_run === true, image: jpegOf(b.image) } };
+}
+
+export const MAX_IMAGE_BYTES = 300_000;
+
+/** Ảnh hỏng hoặc quá lớn thì bỏ ảnh chứ KHÔNG chặn cảnh báo khẩn cấp. */
+export function jpegOf(v: unknown): string | null {
+  if (typeof v !== 'string' || v.length < 100 || v.length > Math.ceil(MAX_IMAGE_BYTES / 3) * 4) return null;
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(v) || !v.startsWith('/9j/')) return null; // /9j/ = FF D8 FF
+  return v;
 }
 
 /** Body JSON dạng object (không import `_lib/http.ts` để tệp này chạy được trong test strip-only). */

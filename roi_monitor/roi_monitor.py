@@ -231,6 +231,20 @@ class StatusTracker:
         return "ANALYZING" if self.analyzing_since is not None else self.reported
 
 
+def encode_snapshot(frame, max_width=960, max_bytes=300_000):
+    """Khung hinh -> JPEG nho de gui kem canh bao; None neu khong nen duoc du nho."""
+    if frame is None:
+        return None
+    h, w = frame.shape[:2]
+    if w > max_width:
+        frame = cv2.resize(frame, (max_width, int(h * max_width / w)))
+    for quality in (75, 55, 35):
+        ok, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, quality])
+        if ok and len(buf) <= max_bytes:
+            return buf.tobytes()
+    return None
+
+
 def run_mode(args):
     from ultralytics import YOLO
 
@@ -264,6 +278,8 @@ def run_mode(args):
             raise SystemExit("--alert can ALERT_URL + ALERT_API_KEY (bien moi truong) hoac alert_url + alert_key trong config.json.")
         alerts = AlertManager(client, camera=args.camera_name, after_sec=args.alert_after_sec,
                               beep=not args.no_beep, dry_run=args.alert_dry_run)
+        latest = {"frame": None}            # khung hinh da ve khung nguoi, de chup gui kem canh bao
+        alerts.snapshot = lambda: encode_snapshot(latest["frame"])
         alerts.start()
     analyzing_since = None
     last_print = None
@@ -333,6 +349,8 @@ def run_mode(args):
             cv2.putText(frame, alerts.status_text(), (10, h - 14), cv2.FONT_HERSHEY_SIMPLEX, 0.7,
                         (0, 215, 255), 2)
 
+        if alerts:
+            latest["frame"] = frame
         if writer:
             writer.write(frame)          # video ghi ra khong co nut bam
         if not args.headless:

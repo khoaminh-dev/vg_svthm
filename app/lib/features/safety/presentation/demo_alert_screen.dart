@@ -1,10 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:just_audio/just_audio.dart';
 
 import '../../../core/errors/app_failure.dart';
 import '../../../core/router/routes.dart';
@@ -64,6 +64,16 @@ final demoAlertProvider = FutureProvider.autoDispose.family<DemoAlert?, String>(
   return null;
 });
 
+/// Ảnh camera chụp lúc phát hiện (chỉ người nhận đọc được); null nếu không có hoặc đọc lỗi.
+final demoAlertImageProvider = FutureProvider.autoDispose.family<Uint8List?, String>((ref, id) async {
+  try {
+    final r = await ref.watch(supabaseClientProvider).rpc('demo_alert_image', params: {'p_id': id});
+    return r is String && r.isNotEmpty ? base64Decode(r) : null;
+  } catch (_) {
+    return null;
+  }
+});
+
 /// Ghi "đã nhận" lên máy chủ (ghi đè được khi kiểm thử). Người đầu tiên bấm được ghi nhận.
 final demoAlertAckProvider = Provider<Future<void> Function(String)>(
   (ref) => (String id) async {
@@ -71,11 +81,14 @@ final demoAlertAckProvider = Provider<Future<void> Function(String)>(
   },
 );
 
-/// Còi báo động của màn cảnh báo: phát lặp tới khi có người nhận, giữ màn hình sáng và hiện trên màn hình khoá.
-/// Mọi lỗi (máy không có âm thanh, chạy trong test) đều bị bỏ qua: màn đỏ vẫn hoạt động.
+/// Còi báo động của màn cảnh báo: dùng CHÍNH còi nền của Android (`AlertSirenService`, âm lượng báo thức), hú liên tục
+/// tới khi có người nhận hoặc rời màn; đồng thời giữ màn hình sáng và hiện trên màn hình khoá.
+/// Mọi lỗi (nền tảng khác Android, chạy trong test) đều bị bỏ qua: màn đỏ vẫn hoạt động.
 class AlertSiren {
+  AlertSiren(this.alertId);
+
   static const _ch = MethodChannel('vg.alert');
-  AudioPlayer? _player;
+  final String alertId;
   bool _on = false;
 
   bool get isOn => _on;
@@ -83,35 +96,20 @@ class AlertSiren {
   Future<void> start() async {
     if (_on) return;
     _on = true;
-    try {
-      await _ch.invokeMethod<void>('screen', {'on': true});
-    } catch (_) {}
-    try {
-      final p = _player ??= AudioPlayer();
-      await p.setAsset('assets/sounds/alert_siren.wav');
-      await p.setLoopMode(LoopMode.one);
-      await p.setVolume(1.0);
-      unawaited(p.play());
-    } catch (_) {}
+    await _send(true);
   }
 
+  /// Luôn gửi lệnh tắt: còi nền có thể đang kêu dù màn này chưa từng bật (người khác đã nhận trước).
   Future<void> stop() async {
-    if (!_on) return;
     _on = false;
-    try {
-      await _player?.stop();
-    } catch (_) {}
-    try {
-      await _ch.invokeMethod<void>('screen', {'on': false});
-    } catch (_) {}
+    await _send(false);
   }
 
-  Future<void> dispose() async {
-    await stop();
+  Future<void> _send(bool on) async {
     try {
-      await _player?.dispose();
+      await _ch.invokeMethod<void>('screen', {'on': on});
+      await _ch.invokeMethod<void>('siren', {'on': on, 'id': alertId});
     } catch (_) {}
-    _player = null;
   }
 }
 
@@ -129,7 +127,7 @@ class _DemoAlertScreenState extends ConsumerState<DemoAlertScreen> {
   Timer? _poll;
   Timer? _buzz;
   bool _busy = false;
-  final _siren = AlertSiren();
+  late final _siren = AlertSiren(widget.alertId);
 
   @override
   void initState() {
@@ -139,7 +137,12 @@ class _DemoAlertScreenState extends ConsumerState<DemoAlertScreen> {
       if (mounted && _open) HapticFeedback.heavyImpact();
     });
     _poll = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (mounted) ref.invalidate(demoAlertProvider(widget.alertId));
+      if (!mounted) return;
+      ref.invalidate(demoAlertProvider(widget.alertId));
+      // Ảnh có thể tới sau thông báo vài giây: hỏi lại cho tới khi có.
+      if (ref.read(demoAlertImageProvider(widget.alertId)).value == null) {
+        ref.invalidate(demoAlertImageProvider(widget.alertId));
+      }
     });
   }
 
@@ -147,7 +150,7 @@ class _DemoAlertScreenState extends ConsumerState<DemoAlertScreen> {
   void dispose() {
     _poll?.cancel();
     _buzz?.cancel();
-    unawaited(_siren.dispose());
+    unawaited(_siren.stop());
     super.dispose();
   }
 
@@ -169,6 +172,7 @@ class _DemoAlertScreenState extends ConsumerState<DemoAlertScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final a = ref.watch(demoAlertProvider(widget.alertId));
+    final image = ref.watch(demoAlertImageProvider(widget.alertId)).value;
     // Còi chỉ kêu khi cảnh báo còn mở; có người nhận (kể cả người khác) thì tắt ngay.
     ref.listen(demoAlertProvider(widget.alertId), (_, next) {
       final e = next.value;
@@ -196,6 +200,10 @@ class _DemoAlertScreenState extends ConsumerState<DemoAlertScreen> {
           key: Key(e.acked ? 'demo-alert-acked' : 'demo-alert-open'),
           padding: const EdgeInsets.all(AppSpacing.md),
           children: [
+            if (image != null) ...[
+              _CameraShot(image),
+              const SizedBox(height: AppSpacing.md),
+            ],
             Container(
               padding: const EdgeInsets.all(AppSpacing.lg),
               decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(24)),
@@ -265,6 +273,39 @@ class _DemoAlertScreenState extends ConsumerState<DemoAlertScreen> {
         ),
       ),
       body: SafeArea(child: body),
+    );
+  }
+}
+
+/// Ảnh từ camera; chạm để phóng to.
+class _CameraShot extends StatelessWidget {
+  const _CameraShot(this.bytes);
+
+  final Uint8List bytes;
+
+  @override
+  Widget build(BuildContext context) {
+    final picture = Image.memory(
+      bytes,
+      fit: BoxFit.contain,
+      gaplessPlayback: true,
+      semanticLabel: 'Ảnh từ camera lúc phát hiện',
+      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+    );
+    return GestureDetector(
+      key: const Key('demo-alert-image'),
+      onTap: () => showDialog<void>(
+        context: context,
+        builder: (c) => GestureDetector(
+          onTap: () => Navigator.of(c).pop(),
+          child: InteractiveViewer(maxScale: 5, child: Center(child: picture)),
+        ),
+      ),
+      // Giữ sẵn chỗ để màn không nhảy khi ảnh giải mã xong.
+      child: AspectRatio(
+        aspectRatio: 4 / 3,
+        child: ClipRRect(borderRadius: BorderRadius.circular(16), child: ColoredBox(color: Colors.black, child: picture)),
+      ),
     );
   }
 }

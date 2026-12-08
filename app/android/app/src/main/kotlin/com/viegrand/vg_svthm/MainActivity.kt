@@ -17,9 +17,27 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     // Số đang chờ người dùng cho phép quyền gọi lần đầu.
     private var pendingCall: String? = null
+    // Cảnh báo khẩn cấp được mở từ thông báo/còi, chờ Dart lấy.
+    private var pendingAlert: String? = null
+    private var alertChannel: MethodChannel? = null
+
+    private fun takeAlert(i: Intent?): String? {
+        val id = i?.getStringExtra(AlertReceiver.EXTRA_ID) ?: return null
+        i.removeExtra(AlertReceiver.EXTRA_ID)
+        setAlertScreen(true) // hiện ngay trên màn hình khoá
+        return id
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val id = takeAlert(intent) ?: return
+        val ch = alertChannel
+        if (ch != null) ch.invokeMethod("open", id) else pendingAlert = id
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        takeAlert(intent)?.let { pendingAlert = it }
         // Kênh thông báo mức cao để tin nhắn hiện nổi lên màn hình và có âm báo.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val ch = NotificationChannel("viegrand_default", "Tin nhắn và cập nhật", NotificationManager.IMPORTANCE_HIGH)
@@ -57,11 +75,35 @@ class MainActivity : FlutterActivity() {
     // Gọi thẳng (Vy): chỉ app Dart gọi kênh này, và CHỈ với số của người liên hệ trong thẻ y tế hoặc 115, sau đếm ngược có nút Huỷ.
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vg.alert").setMethodCallHandler { call, result ->
+        val alert = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vg.alert")
+        alertChannel = alert
+        alert.setMethodCallHandler { call, result ->
             when (call.method) {
                 "screen" -> {
                     setAlertScreen(call.argument<Boolean>("on") == true)
                     result.success(null)
+                }
+                // Màn đỏ điều khiển còi: bật (hoặc giữ) khi cảnh báo còn mở, tắt khi đã có người nhận hoặc rời màn.
+                "siren" -> {
+                    val i = Intent(this, AlertSirenService::class.java)
+                    if (call.argument<Boolean>("on") == true) {
+                        i.putExtra(AlertReceiver.EXTRA_ID, call.argument<String>("id") ?: "")
+                            .putExtra("title", "Cảnh báo khẩn cấp")
+                            .putExtra("body", "Bấm \"Tôi đã nhận\" để tắt còi.")
+                        try {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(i) else startService(i)
+                        } catch (_: Exception) {
+                        }
+                    } else {
+                        stopService(i)
+                    }
+                    getSystemService(NotificationManager::class.java).cancel(AlertReceiver.PLAIN_ID)
+                    result.success(null)
+                }
+                "pending" -> {
+                    // configureFlutterEngine chạy trong super.onCreate nên đọc cả intent lúc khởi động.
+                    result.success(pendingAlert ?: takeAlert(intent))
+                    pendingAlert = null
                 }
                 else -> result.notImplemented()
             }
