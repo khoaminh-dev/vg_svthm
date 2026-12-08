@@ -30,6 +30,7 @@ abstract final class Routes {
   static const sos = '/sos/:id';
   static String sosFor(String id) => '/sos/$id';
   static const demoAlert = '/alert/:id';
+  static const demoVitals = '/vitals';
   static String demoAlertFor(String id) => '/alert/$id';
   static const emergencyCard = '/emergency/:owner';
   static String emergencyCardFor(String owner) => '/emergency/$owner';

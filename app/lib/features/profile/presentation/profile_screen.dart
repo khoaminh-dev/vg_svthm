@@ -789,6 +789,17 @@ class _NotificationSettings extends ConsumerWidget {
             if (err != null && context.mounted) showAppSnackBar(context, err, error: true);
           },
         ),
+        if (demo.on)
+          ListTile(
+            key: const Key('push-demo-vitals'),
+            contentPadding: pad,
+            minTileHeight: 64,
+            leading: _LeadIcon(Icons.monitor_heart_outlined),
+            title: const Text('Đo thử bằng WiFi', style: titleStyle),
+            subtitle: const Text('Nhịp tim, nhịp thở thử nghiệm. Không dùng cho y tế.'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => context.push(Routes.demoVitals),
+          ),
       ],
     );
   }

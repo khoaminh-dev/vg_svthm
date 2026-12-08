@@ -58,6 +58,7 @@ Chi tiết từng màn hình, hành động và ý định của Vy: [APP_MAP.md
 | Cảnh báo khẩn cấp DEMO từ module ngoài (màn đỏ có còi lặp, "Tôi đã nhận", gọi 115) + công tắc nhận ở Hồ sơ + còi tự kêu ngay cả khi app đang đóng (build 56) | 🧪 |
 | Camera giám sát (demo, cờ `camera` mặc định tắt) | ✅ (demo) |
 | Chương trình Windows `ViegrandROI` (`roi_monitor/`: webcam + YOLO, 2 vùng, gửi cảnh báo DEMO) | 🧪 chưa thử trên máy khác |
+| Đo thử nhịp tim, nhịp thở bằng WiFi CSI (hiển thị trong app, không phải số y tế; chương trình đo ở repo riêng) | 🧪 chưa kiểm chứng |
 
 ## 6. Vy (trợ lý giọng nói)
 | Tính năng | Trạng thái |
