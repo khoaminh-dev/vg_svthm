@@ -134,3 +134,10 @@ Khuyến nghị cho bên gọi: chỉ gọi khi `DANGER` kéo dài quá N giây 
 - Chưa có tiếng còi riêng: chỉ rung lặp, và âm thông báo mặc định của kênh `viegrand_default` khi app ở nền.
 - Bản app cũ (≤ b53) không có màn này: vẫn nhận thông báo nhưng bấm vào chỉ mở app, và không nhận được.
 - **Chưa thử trên máy thật.** Đã kiểm tra bằng test: kiểm khoá, kiểm nội dung, mã trả về của hai API (16 test), màn đỏ và nút nhận (Flutter test). Chưa chạy: migration trên cơ sở dữ liệu thật, nhánh `demo_alert` của Edge Function, FCM tới máy, việc app đang mở tự bật màn đỏ.
+
+## Đo thử bằng WiFi: POST /api/alert/vitals
+
+Số THỬ NGHIỆM, không dùng cho y tế. Cùng khoá `x-alert-key`. Body:
+`{device_id, ts (ISO UTC), heart_bpm|null, heart_quality: "weak"|"peak", breath_bpm|null, breath_quality, moving, source: "wifi_csi_experimental", simulated}`.
+Trả `200 {ok:true}`; `400 bad_*`, `401`, `429 too_fast` (dưới 2 giây một lần), `503`. Nên gửi 4 giây một lần.
+Chỉ lưu bản mới nhất mỗi thiết bị; chỉ tài khoản bật "Nhận cảnh báo thử nghiệm" đọc được. Không phát cảnh báo.

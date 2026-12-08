@@ -255,3 +255,25 @@ test('ảnh kèm cảnh báo: nhận JPEG base64 nhỏ; ảnh sai hoặc quá l�
   assert.equal(of(jpg + '<script>'), null);
   assert.equal(of('/9j/' + 'A'.repeat(400_004)), null, 'quá lớn');
 });
+
+const { parseVitals } = await import('../_lib/vitals.ts');
+
+test('vitals: nhận đúng hợp đồng; thiếu simulated, sai nguồn, số vô lý đều bị từ chối', () => {
+  const good = {
+    device_id: 'esp-1', ts: '2026-12-09T01:00:00Z', heart_bpm: 72.5, heart_quality: 'peak', breath_bpm: null,
+    breath_quality: 'weak', moving: false, source: 'wifi_csi_experimental', simulated: true,
+  };
+  const r = parseVitals(good);
+  assert.ok(r.ok && r.v.heart === 72.5 && r.v.breath === null && r.v.simulated === true);
+  const err = (patch: Record<string, unknown>) => {
+    const x = parseVitals({ ...good, ...patch });
+    return x.ok ? 'ok' : x.error;
+  };
+  assert.equal(err({ simulated: undefined }), 'bad_simulated');
+  assert.equal(err({ source: 'medical' }), 'bad_source');
+  assert.equal(err({ heart_bpm: 900 }), 'bad_heart_bpm');
+  assert.equal(err({ breath_bpm: '16' }), 'bad_breath_bpm');
+  assert.equal(err({ heart_quality: 'good' }), 'bad_heart_quality');
+  assert.equal(err({ device_id: 'a b' }), 'bad_device_id');
+  assert.equal(err({ ts: 'hôm nay' }), 'bad_ts');
+});
