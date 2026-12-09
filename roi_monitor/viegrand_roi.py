@@ -57,6 +57,7 @@ def gui():
         "device": tk.StringVar(value=cfg["device"]),
         "alert_enabled": tk.BooleanVar(value=cfg["alert_enabled"]),
         "beep": tk.BooleanVar(value=cfg["beep"]),
+        "esp_mode": tk.StringVar(value=cfg["esp_mode"]),
     }
 
     frm = ttk.LabelFrame(root, text="Cài đặt")
@@ -77,10 +78,13 @@ def gui():
     row(3, "Nguồn (0 = webcam)", "source")
     row(4, "Mô hình", "model", values=["yolo11m.pt", "yolo11n.pt", "yolo11s.pt", "yolo11l.pt"])
     row(5, "Thiết bị", "device", values=["auto", "0", "cpu"])
+    row(6, "Cảm biến ESP", "esp_mode", values=["auto", "wifi", "cable"])
+    ttk.Label(frm, text="auto: tự chọn · wifi: không dây · cable: cắm dây USB", foreground="#555").grid(
+        row=7, column=1, sticky="w", padx=10)
     ttk.Checkbutton(frm, text="Gửi cảnh báo về điện thoại", variable=vars_["alert_enabled"]).grid(
-        row=6, column=0, columnspan=2, sticky="w", **pad)
+        row=8, column=0, columnspan=2, sticky="w", **pad)
     ttk.Checkbutton(frm, text="Kêu chuông trên máy tính khi cảnh báo", variable=vars_["beep"]).grid(
-        row=7, column=0, columnspan=2, sticky="w", **pad)
+        row=9, column=0, columnspan=2, sticky="w", **pad)
 
     status_var = tk.StringVar(value="Chưa chạy")
     note_var = tk.StringVar(value="")

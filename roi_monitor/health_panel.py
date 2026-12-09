@@ -14,6 +14,7 @@ import cv2
 import numpy as np
 
 PORT = os.environ.get("CSI_PORT", "COM10")
+UDP_PORT = int(os.environ.get("CSI_UDP_PORT", "4210"))   # khop VG_UDP_PORT trong firmware
 SENSING_DIR = Path(os.environ.get("CSI_DIR", r"D:\vg\viegrand-wifi-sensing\pc"))
 DEMO_UPDATE_SEC = 3.0           # so minh hoa doi moi 3 giay
 W, WAVE_H, VITAL_H = 280, 110, 100
@@ -28,31 +29,107 @@ class HealthPanel:
         self._thread = threading.Thread(target=self._read, daemon=True)
         self._thread.start()
 
+    def _handle(self, core, parser, data, state):
+        for kind, value in parser.feed(data):
+            amp = core.amplitude(value) if kind == "csi" else None
+            if amp is None:
+                continue
+            slow = state.get("slow")
+            if slow is None or len(slow) != len(amp):
+                slow = state["slow"] = amp.copy()
+            slow += 0.02 * (amp - slow)
+            state["n"] = state.get("n", 0) + 1
+            if state["n"] % 2 == 0:
+                self.points.append(float(np.mean(amp - slow) * 4 + np.mean(np.abs(amp - slow))))
+                self.last_data = time.monotonic()
+
+    @staticmethod
+    def _mode():
+        mode = os.environ.get("CSI_MODE")
+        if not mode:
+            try:
+                import app_config
+                mode = app_config.load().get("esp_mode", "auto")
+            except Exception:
+                mode = "auto"
+        return mode if mode in ("auto", "wifi", "cable") else "auto"
+
     def _read(self):
+        """auto: nghe WiFi (UDP) va cap USB, cai nao co du lieu thi dung. wifi: chi UDP. cable: chi cap USB."""
         try:
             sys.path.append(str(SENSING_DIR))
             import csi_core as core
-            import serial
-            port = serial.Serial()
-            port.port, port.baudrate, port.timeout = PORT, 921600, 0.05
-            port.dtr = port.rts = False     # tranh keo bo vao che do nap
-            port.open()
-            parser, slow, count = core.FrameParser(), None, 0
-            with port:
-                while not self._stop.is_set():
-                    for kind, value in parser.feed(port.read(2048)):
-                        amp = core.amplitude(value) if kind == "csi" else None
-                        if amp is None:
-                            continue
-                        if slow is None or len(slow) != len(amp):
-                            slow = amp.copy()
-                        slow += 0.02 * (amp - slow)
-                        count += 1
-                        if count % 2 == 0:
-                            self.points.append(float(np.mean(amp - slow) * 4 + np.mean(np.abs(amp - slow))))
-                            self.last_data = time.monotonic()
-        except Exception as e:              # khong co ESP thi camera van chay binh thuong
-            print(f"Khung song: khong doc duoc ESP ({type(e).__name__}: {e})", flush=True)
+        except Exception as e:
+            print(f"Khung song: khong nap duoc csi_core ({type(e).__name__}: {e})", flush=True)
+            return
+        mode = self._mode()
+        print(f"Khung song: che do {mode}", flush=True)
+        if mode in ("auto", "wifi"):
+            threading.Thread(target=self._read_udp, args=(core,), daemon=True).start()
+        if mode in ("auto", "cable"):
+            self._read_serial(core)
+
+    @staticmethod
+    def _candidate_ports():
+        try:
+            from serial.tools import list_ports
+        except Exception:
+            return []
+        ports = [p.device for p in list_ports.comports() if p.vid in (0x1A86, 0x303A, 0x10C4)]
+        return ([PORT] if PORT in ports else []) + [p for p in ports if p != PORT]
+
+    def _read_serial(self, core):
+        """Tu tim cong cua bo thu (so COM doi theo o cam), thu den khi thay khung CSI; mat cap thi tim lai."""
+        import serial
+        while not self._stop.is_set():
+            found = None
+            for name in self._candidate_ports():
+                try:
+                    port = serial.Serial()
+                    port.port, port.baudrate, port.timeout = name, 921600, 0.05
+                    port.dtr = port.rts = False     # tranh keo bo vao che do nap
+                    port.open()
+                except Exception:
+                    continue
+                parser, state, end = core.FrameParser(), {}, time.time() + 4
+                while time.time() < end and not self._stop.is_set():
+                    self._handle(core, parser, port.read(2048), state)
+                    if state.get("n", 0) > 0:
+                        found = (port, parser, state)
+                        break
+                if found:
+                    break
+                port.close()
+            if not found:
+                self._stop.wait(2)
+                continue
+            port, parser, state = found
+            try:
+                with port:
+                    while not self._stop.is_set():
+                        self._handle(core, parser, port.read(2048), state)
+            except Exception:
+                pass                                 # rut cap: quay lai tim cong
+
+    def _read_udp(self, core):
+        import socket
+        try:
+            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            sock.bind(("", UDP_PORT))
+            sock.settimeout(0.2)
+        except OSError as e:
+            print(f"Khung song: khong mo duoc cong UDP {UDP_PORT} ({e})", flush=True)
+            return
+        parser, state = core.FrameParser(), {}
+        while not self._stop.is_set():
+            try:
+                data, _ = sock.recvfrom(2048)
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            self._handle(core, parser, data, state)
 
     def draw(self, frame, show_vitals=True):
         view = frame.copy()

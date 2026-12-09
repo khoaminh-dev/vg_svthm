@@ -19,6 +19,7 @@ DEFAULTS = {
     "alert_after_sec": 5.0,
     "beep": True,
     "alert_enabled": True,
+    "esp_mode": "auto",         # cam bien ESP: auto (WiFi hoac cap USB, cai nao co du lieu), wifi, cable (chi cap USB)
 }
 
 
