@@ -20,7 +20,7 @@ class FakeSpeaker extends AdviceSpeaker {
   int stops = 0;
 
   @override
-  Future<void> say(String text) async => said.add(text);
+  Future<void> say(String text, {bool force = false}) async => said.add(text);
 
   @override
   Future<void> replace(String text) async => replaced.add(text);
