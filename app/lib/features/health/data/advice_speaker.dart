@@ -4,11 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
 import '../../../core/supabase/supabase_providers.dart';
+import '../../../core/voice_focus.dart';
 
 /// Máy đọc lời khuyên sau khi đo huyết áp (giọng máy, chậm cho người lớn tuổi). Các câu đọc nối tiếp nhau.
 /// Không đọc được thì im lặng: màn hình vẫn có nút xem chữ.
 class AdviceSpeaker {
-  AdviceSpeaker();
+  AdviceSpeaker() {
+    VoiceFocus.register(this, _silence);
+  }
 
   FlutterTts? _tts;
   bool _ready = false;
@@ -32,25 +35,42 @@ class AdviceSpeaker {
   }
 
   /// Đọc [text] sau các câu đang đọc dở (xếp hàng). [stop] sẽ ngắt cả hàng.
-  Future<void> say(String text) {
+  /// [force] = người dùng chủ động nghe (nút "Nghe lại"): ngắt giọng khác để đọc. Không có [force] thì câu nối thêm
+  /// sẽ im lặng nếu giọng khác (Vy) đang nói, để không đọc chồng.
+  Future<void> say(String text, {bool force = false}) {
     final gen = _gen;
     final line = text.trim();
     if (line.isEmpty) return _chain;
     _chain = _chain.then((_) async {
       if (gen != _gen) return;
       try {
+        if (!force && VoiceFocus.busyWithOther(this)) return;
+        await VoiceFocus.claim(this);
+        if (gen != _gen) return;
         final t = await _engine();
         if (gen != _gen) return;
         await t?.speak(line);
-      } catch (_) {}
+      } catch (_) {
+      } finally {
+        VoiceFocus.release(this);
+      }
     });
     return _chain;
   }
 
-  /// Đọc lại từ đầu: ngắt những gì đang đọc rồi đọc [text].
+  /// Đọc lại từ đầu: ngắt những gì đang đọc rồi đọc [text] (ngắt luôn cả giọng Vy).
   Future<void> replace(String text) async {
     await stop();
-    return say(text);
+    return say(text, force: true);
+  }
+
+  /// Chỉ tắt tiếng đang phát khi giọng khác lấy quyền nói (không đụng tới hàng đợi của chính mình).
+  Future<void> _silence() async {
+    _gen++;
+    _chain = Future.value();
+    try {
+      await _tts?.stop();
+    } catch (_) {}
   }
 
   Future<void> stop() async {
@@ -64,7 +84,10 @@ class AdviceSpeaker {
 
 final adviceSpeakerProvider = Provider<AdviceSpeaker>((ref) {
   final s = AdviceSpeaker();
-  ref.onDispose(() => unawaited(s.stop()));
+  ref.onDispose(() {
+    VoiceFocus.unregister(s);
+    unawaited(s.stop());
+  });
   return s;
 });
 

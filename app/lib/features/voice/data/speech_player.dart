@@ -6,12 +6,14 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../../core/voice_focus.dart';
 import 'voice_api.dart';
 
 /// Đọc câu trả lời. Hiện mặc định dùng giọng máy (flutter_tts) cho mọi câu để phản hồi nhanh nhất.
 /// Đặt [serverVoice] = true để bật lại đường ElevenLabs/cache từ máy chủ (thêm một vòng mạng trước khi đọc).
 class SpeechPlayer {
   SpeechPlayer(this._api) {
+    VoiceFocus.register(this, stop);
     unawaited(_initTts()); // khởi tạo sớm để câu đầu tiên không bị trễ
   }
 
@@ -43,6 +45,7 @@ class SpeechPlayer {
     if (text.trim().isEmpty) return false;
     final gen = ++_gen;
     await _stopInternal();
+    await VoiceFocus.claim(this); // ngắt lời khuyên huyết áp và các giọng khác
     var usedServer = false;
     try {
       Uint8List? audio = serverVoice ? _memo[text] : null;
@@ -61,6 +64,8 @@ class SpeechPlayer {
       await _tts.speak(text);
     } catch (_) {
       // Không đọc được thì thôi: màn hình vẫn hiển thị chữ.
+    } finally {
+      if (gen == _gen) VoiceFocus.release(this);
     }
     return usedServer;
   }
@@ -97,6 +102,7 @@ class SpeechPlayer {
   }
 
   Future<void> dispose() async {
+    VoiceFocus.unregister(this);
     await stop();
     await _player.dispose();
   }
