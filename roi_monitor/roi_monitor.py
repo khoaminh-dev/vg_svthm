@@ -283,11 +283,13 @@ def run_mode(args):
         alerts.start()
     analyzing_since = None
     last_print = None
-    ui = {"show_roi": not args.hide_roi}  # an/hien vung (vung van hoat dong khi an)
+    ui = {"show_roi": not args.hide_roi, "alerts_on": True}  # an/hien vung (vung van hoat dong khi an)
     win = "ROI monitor"
 
     if not args.headless:
         cv2.namedWindow(win)
+        from health_panel import HealthPanel
+        panel = HealthPanel()
 
     while True:
         ok, frame = cap.read()
@@ -311,7 +313,8 @@ def run_mode(args):
         shown = tracker.update(cand, now)
         analyzing_since = tracker.analyzing_since
         if alerts:
-            alerts.update(tracker.reported, now)   # ANALYZING van tinh la dang nguy hiem
+            # G: tat thong bao (khong gui, khong keu chuong); ANALYZING van tinh la dang nguy hiem khi dang bat
+            alerts.update(tracker.reported if ui["alerts_on"] else "MUTED", now)
 
         if shown != last_print:
             print(f"[{time.strftime('%H:%M:%S')}] {shown} - {STATUS[shown]['text']}")
@@ -340,7 +343,10 @@ def run_mode(args):
             label = f"{shown}: {st['text']} ({left:.1f}s)"
         cv2.rectangle(frame, (0, 0), (w, 40), (0, 0, 0), -1)
         cv2.putText(frame, label, (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.8, st["color"], 2)
-        if alerts and alerts.status_text():
+        if alerts and not ui["alerts_on"]:
+            cv2.putText(frame, "Thong bao: TAT (bam G de bat lai)", (10, h - 14), cv2.FONT_HERSHEY_SIMPLEX, 0.7,
+                        (160, 160, 160), 2)
+        elif alerts and alerts.status_text():
             cv2.putText(frame, alerts.status_text(), (10, h - 14), cv2.FONT_HERSHEY_SIMPLEX, 0.7,
                         (0, 215, 255), 2)
 
@@ -349,10 +355,12 @@ def run_mode(args):
         if writer:
             writer.write(frame)          # video ghi ra khong co nut bam
         if not args.headless:
-            cv2.imshow(win, frame)
+            cv2.imshow(win, panel.draw(frame, ui["show_roi"]))
             k = cv2.waitKey(1) & 0xFF
             if k in (ord("q"), 27):
                 break
+            if k in (ord("g"), ord("G")) and alerts:
+                ui["alerts_on"] = not ui["alerts_on"]
             if k == ord("h"):
                 ui["show_roi"] = not ui["show_roi"]
     cap.release()
