@@ -101,6 +101,7 @@ class _Episode:
         self.next_try = now
         self.next_poll = now
         self.last_log = None
+        self.manual = False             # True: nguoi bam nut B, khong phai nhan dien tu dong
 
     @staticmethod
     def new_id():
@@ -139,6 +140,23 @@ class AlertManager:
                 if self._ep is not None:
                     self._log("Het nguy hiem, ket thuc dot bao dong")
                     self._ep = None
+
+    def trigger_now(self, now=None):
+        """Bao thu cong (phim B): gui ngay, khong cho nguong nguy hiem. Dang co dot bao dong thi giu nguyen."""
+        now = self._clock() if now is None else now
+        with self._lock:
+            if self._ep is None:
+                self._ep = _Episode(now)
+                self._ep.manual = True
+                self._log(f"Bao dong thu cong -> bat dau dot bao dong {self._ep.event_id}")
+
+    def cancel(self):
+        """Ket thuc dot bao dong hien tai (tat bao thu cong, quay lai nhan dien tu dong)."""
+        with self._lock:
+            if self._ep is not None:
+                self._log("Het bao dong thu cong")
+            self._ep = None
+            self._danger_since = None
 
     @property
     def ringing(self):
@@ -179,7 +197,8 @@ class AlertManager:
             self._log(msg)
 
     def _send(self, ep, now):
-        text = "Phát hiện tình huống nguy hiểm, cần kiểm tra ngay"
+        text = ("Cảnh báo khẩn cấp, kích hoạt thủ công" if ep.manual
+                else "Phát hiện tình huống nguy hiểm, cần kiểm tra ngay")
         image = None
         if self.snapshot:
             try:

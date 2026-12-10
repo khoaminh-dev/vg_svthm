@@ -284,7 +284,7 @@ def run_mode(args):
     analyzing_since = None
     last_print = None
     play_film = False                     # V: thoat giam sat roi chieu phim + anh toan man hinh
-    ui = {"show_roi": not args.hide_roi, "alerts_on": True}  # an/hien vung (vung van hoat dong khi an)
+    ui = {"show_roi": not args.hide_roi, "alerts_on": True, "manual": False}  # an/hien vung (vung van hoat dong khi an)
     win = "ROI monitor"
 
     if not args.headless:
@@ -296,9 +296,12 @@ def run_mode(args):
         ok, frame = cap.read()
         if not ok:
             break
-        res = model.predict(frame, classes=[0], conf=args.conf, imgsz=args.imgsz,
-                            device=args.device, verbose=False)[0]
-        boxes = res.boxes.xyxy.cpu().numpy() if res.boxes is not None else []
+        manual = ui["manual"]                 # B: bao thu cong, tat nhan dien ROI tu dong de khong bao trung
+        boxes = []
+        if not manual:
+            res = model.predict(frame, classes=[0], conf=args.conf, imgsz=args.imgsz,
+                                device=args.device, verbose=False)[0]
+            boxes = res.boxes.xyxy.cpu().numpy() if res.boxes is not None else []
         in1 = in2 = False
         person_marks = []
         for b in boxes:
@@ -307,24 +310,26 @@ def run_mode(args):
             in1 |= z1
             in2 |= z2
             person_marks.append((b, z1, z2))
-        history.append(decide(in1, in2))
-        cand = Counter(history).most_common(1)[0][0]
         now = time.monotonic()
-
-        shown = tracker.update(cand, now)
-        analyzing_since = tracker.analyzing_since
-        if alerts:
+        if not manual:
+            history.append(decide(in1, in2))
+            cand = Counter(history).most_common(1)[0][0]
+            shown = tracker.update(cand, now)
+            analyzing_since = tracker.analyzing_since
+        else:
+            shown = "MANUAL"
+        if alerts and not manual:
             # G: tat thong bao (khong gui, khong keu chuong); ANALYZING van tinh la dang nguy hiem khi dang bat
             alerts.update(tracker.reported if ui["alerts_on"] else "MUTED", now)
 
-        if shown != last_print:
+        if shown != last_print and not manual:
             print(f"[{time.strftime('%H:%M:%S')}] {shown} - {STATUS[shown]['text']}")
             STATUS_FILE.write_text(json.dumps(
                 {"status": shown, "text": STATUS[shown]["text"], "time": time.time()},
                 ensure_ascii=False), encoding="utf-8")
             last_print = shown
 
-        if ui["show_roi"]:
+        if ui["show_roi"] and not manual:
             for zid, poly in rois.items():
                 col = ZONES[zid]["color"]
                 overlay = frame.copy()
@@ -337,7 +342,7 @@ def run_mode(args):
             col = (ZONES[2]["color"] if z2 else ZONES[1]["color"] if z1 else (200, 200, 200)) \
                 if ui["show_roi"] else (200, 200, 200)
             cv2.rectangle(frame, (int(b[0]), int(b[1])), (int(b[2]), int(b[3])), col, 2)
-        st = STATUS[shown]
+        st = STATUS[shown] if not manual else {"text": "Bao dong thu cong", "color": (0, 0, 255)}
         label = f"{shown}: {st['text']}"
         if shown == "ANALYZING":
             left = max(0.0, args.analyze_sec - (now - analyzing_since))
@@ -363,6 +368,14 @@ def run_mode(args):
             if k in (ord("v"), ord("V")):
                 play_film = True
                 break
+            if k in (ord("b"), ord("B")) and alerts:
+                ui["manual"] = not ui["manual"]
+                if ui["manual"]:
+                    alerts.trigger_now()
+                else:                          # tro lai tu dong: bo trang thai cu, doi nhan dien moi
+                    alerts.cancel()
+                    history.clear()
+                    tracker = StatusTracker(args.analyze_sec)
             if k in (ord("g"), ord("G")) and alerts:
                 ui["alerts_on"] = not ui["alerts_on"]
             if k == ord("h"):
