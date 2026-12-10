@@ -342,17 +342,14 @@ def run_mode(args):
             col = (ZONES[2]["color"] if z2 else ZONES[1]["color"] if z1 else (200, 200, 200)) \
                 if ui["show_roi"] else (200, 200, 200)
             cv2.rectangle(frame, (int(b[0]), int(b[1])), (int(b[2]), int(b[3])), col, 2)
-        st = STATUS[shown] if not manual else {"text": "Bao dong thu cong", "color": (0, 0, 255)}
-        label = f"{shown}: {st['text']}"
+        st = STATUS[shown] if not manual else {"text": "", "color": (0, 0, 255)}
+        label = f"{shown}: {st['text']}" if not manual else ""
         if shown == "ANALYZING":
             left = max(0.0, args.analyze_sec - (now - analyzing_since))
             label = f"{shown}: {st['text']} ({left:.1f}s)"
         cv2.rectangle(frame, (0, 0), (w, 40), (0, 0, 0), -1)
         cv2.putText(frame, label, (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.8, st["color"], 2)
-        if alerts and not ui["alerts_on"]:
-            cv2.putText(frame, "Thong bao: TAT (bam G de bat lai)", (10, h - 14), cv2.FONT_HERSHEY_SIMPLEX, 0.7,
-                        (160, 160, 160), 2)
-        elif alerts and alerts.status_text():
+        if alerts and ui["alerts_on"] and alerts.status_text():
             cv2.putText(frame, alerts.status_text(), (10, h - 14), cv2.FONT_HERSHEY_SIMPLEX, 0.7,
                         (0, 215, 255), 2)
 
