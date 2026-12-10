@@ -284,7 +284,8 @@ def run_mode(args):
     analyzing_since = None
     last_print = None
     play_film = False                     # V: thoat giam sat roi chieu phim + anh toan man hinh
-    ui = {"show_roi": not args.hide_roi, "alerts_on": True, "manual": False}  # an/hien vung (vung van hoat dong khi an)
+    # Mac dinh luc mo: an vung ROI (H) va tat thong bao tu dong (G); bam H / G de bat lai. Phim B van gui duoc.
+    ui = {"show_roi": False, "alerts_on": False, "manual": False}  # an/hien vung (vung van hoat dong khi an)
     win = "ROI monitor"
 
     if not args.headless:
