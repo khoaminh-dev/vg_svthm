@@ -283,6 +283,7 @@ def run_mode(args):
         alerts.start()
     analyzing_since = None
     last_print = None
+    play_film = False                     # V: thoat giam sat roi chieu phim + anh toan man hinh
     ui = {"show_roi": not args.hide_roi, "alerts_on": True}  # an/hien vung (vung van hoat dong khi an)
     win = "ROI monitor"
 
@@ -359,6 +360,9 @@ def run_mode(args):
             k = cv2.waitKey(1) & 0xFF
             if k in (ord("q"), 27):
                 break
+            if k in (ord("v"), ord("V")):
+                play_film = True
+                break
             if k in (ord("g"), ord("G")) and alerts:
                 ui["alerts_on"] = not ui["alerts_on"]
             if k == ord("h"):
@@ -369,6 +373,10 @@ def run_mode(args):
     if writer:
         writer.release()
     cv2.destroyAllWindows()
+    if play_film:                          # camera, khung so, canh bao da tat o tren
+        import presenter
+        ok, msg = presenter.play()
+        print(f"[{time.strftime('%H:%M:%S')}] {msg}", flush=True)
 
 
 def main():

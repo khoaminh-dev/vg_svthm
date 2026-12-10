@@ -14,6 +14,7 @@ import threading
 import time
 import uuid
 
+import netchoose
 from app_paths import APP_DIR, FROZEN
 
 LOG_FILE = APP_DIR / "roi_monitor.log"
@@ -44,8 +45,8 @@ def gui():
     cfg = app_config.load()
     root = tk.Tk()
     root.title("Viegrand ROI Monitor")
-    root.geometry("560x620")
-    root.minsize(520, 560)
+    root.geometry("600x700")
+    root.minsize(560, 640)
     pad = {"padx": 10, "pady": 4}
 
     vars_ = {
@@ -58,6 +59,7 @@ def gui():
         "alert_enabled": tk.BooleanVar(value=cfg["alert_enabled"]),
         "beep": tk.BooleanVar(value=cfg["beep"]),
         "esp_mode": tk.StringVar(value=cfg["esp_mode"]),
+        "wifi_name": tk.StringVar(value=cfg["wifi_name"]),
     }
 
     frm = ttk.LabelFrame(root, text="Cài đặt")
@@ -78,13 +80,15 @@ def gui():
     row(3, "Nguồn (0 = webcam)", "source")
     row(4, "Mô hình", "model", values=["yolo11m.pt", "yolo11n.pt", "yolo11s.pt", "yolo11l.pt"])
     row(5, "Thiết bị", "device", values=["auto", "0", "cpu"])
-    row(6, "Cảm biến ESP", "esp_mode", values=["auto", "wifi", "cable"])
+    row(6, "Mạng WiFi laptop", "wifi_name", values=netchoose.CHOICES)
+    ttk.Button(frm, text="Nối mạng", command=lambda: do_wifi()).grid(row=6, column=2, padx=(0, 10))
+    row(7, "Cảm biến ESP", "esp_mode", values=["auto", "wifi", "cable"])
     ttk.Label(frm, text="auto: tự chọn · wifi: không dây · cable: cắm dây USB", foreground="#555").grid(
-        row=7, column=1, sticky="w", padx=10)
+        row=8, column=1, sticky="w", padx=10)
     ttk.Checkbutton(frm, text="Gửi cảnh báo về điện thoại", variable=vars_["alert_enabled"]).grid(
-        row=8, column=0, columnspan=2, sticky="w", **pad)
-    ttk.Checkbutton(frm, text="Kêu chuông trên máy tính khi cảnh báo", variable=vars_["beep"]).grid(
         row=9, column=0, columnspan=2, sticky="w", **pad)
+    ttk.Checkbutton(frm, text="Kêu chuông trên máy tính khi cảnh báo", variable=vars_["beep"]).grid(
+        row=10, column=0, columnspan=2, sticky="w", **pad)
 
     status_var = tk.StringVar(value="Chưa chạy")
     note_var = tk.StringVar(value="")
@@ -169,6 +173,16 @@ def gui():
         proc["p"] = spawn(*args)
         note_var.set("Đang chạy. Cửa sổ camera: Q thoát.")
         refresh_buttons()
+
+    def do_wifi():
+        name = vars_["wifi_name"].get()
+        note_var.set(f"Đang nối mạng {name}...")
+
+        def work():
+            ok, msg = netchoose.connect(name)
+            root.after(0, lambda: note_var.set(msg))
+
+        threading.Thread(target=work, daemon=True).start()
 
     def do_stop():
         p = proc["p"]
