@@ -298,11 +298,10 @@ def run_mode(args):
         if not ok:
             break
         manual = ui["manual"]                 # B: bao thu cong, tat nhan dien ROI tu dong de khong bao trung
-        boxes = []
-        if not manual:
-            res = model.predict(frame, classes=[0], conf=args.conf, imgsz=args.imgsz,
-                                device=args.device, verbose=False)[0]
-            boxes = res.boxes.xyxy.cpu().numpy() if res.boxes is not None else []
+        # van chay mo hinh de ve khung nguoi (bbox); khi bao thu cong chi bo phan quyet dinh theo vung va canh bao
+        res = model.predict(frame, classes=[0], conf=args.conf, imgsz=args.imgsz,
+                            device=args.device, verbose=False)[0]
+        boxes = res.boxes.xyxy.cpu().numpy() if res.boxes is not None else []
         in1 = in2 = False
         person_marks = []
         for b in boxes:
@@ -341,7 +340,7 @@ def run_mode(args):
         for b, z1, z2 in person_marks:
             # an vung thi khung nguoi cung khong to mau theo vung (tranh lo vi tri vung)
             col = (ZONES[2]["color"] if z2 else ZONES[1]["color"] if z1 else (200, 200, 200)) \
-                if ui["show_roi"] else (200, 200, 200)
+                if ui["show_roi"] and not manual else (200, 200, 200)
             cv2.rectangle(frame, (int(b[0]), int(b[1])), (int(b[2]), int(b[3])), col, 2)
         st = STATUS[shown] if not manual else {"text": "", "color": (0, 0, 255)}
         label = f"{shown}: {st['text']}" if not manual else ""
