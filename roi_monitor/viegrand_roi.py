@@ -83,8 +83,6 @@ def gui():
     row(6, "Mạng WiFi laptop", "wifi_name", values=netchoose.CHOICES)
     ttk.Button(frm, text="Nối mạng", command=lambda: do_wifi()).grid(row=6, column=2, padx=(0, 10))
     row(7, "Cảm biến ESP", "esp_mode", values=["auto", "wifi", "cable"])
-    ttk.Label(frm, text="auto: tự chọn · wifi: không dây · cable: cắm dây USB", foreground="#555").grid(
-        row=8, column=1, sticky="w", padx=10)
     ttk.Checkbutton(frm, text="Gửi cảnh báo về điện thoại", variable=vars_["alert_enabled"]).grid(
         row=9, column=0, columnspan=2, sticky="w", **pad)
     ttk.Checkbutton(frm, text="Kêu chuông trên máy tính khi cảnh báo", variable=vars_["beep"]).grid(
@@ -171,7 +169,7 @@ def gui():
         if not c["beep"]:
             args.append("--no-beep")
         proc["p"] = spawn(*args)
-        note_var.set("Đang chạy. Cửa sổ camera: Q thoát.")
+        note_var.set("Đang chạy.")
         refresh_buttons()
 
     def do_wifi():
