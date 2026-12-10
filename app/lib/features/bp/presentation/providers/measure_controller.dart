@@ -15,6 +15,7 @@ import '../../../ocr/presentation/providers/ocr_providers.dart';
 import '../../domain/bp_advice.dart';
 import '../../domain/bp_models.dart';
 import '../../domain/bp_protocol.dart';
+import 'bp_demo.dart';
 import 'bp_providers.dart';
 
 /// prep: chuẩn bị + hỏi bối cảnh · resting: đếm ngược ngồi nghỉ · ready: camera · analyzing/done/failed như trước.
@@ -384,6 +385,22 @@ class MeasureController extends Notifier<MeasureState> {
     );
     ref.read(riskRunnerProvider.notifier).clear();
     try {
+      // Tài khoản trình diễn: ra kết quả ngay, không đọc ảnh, không hỏi lại, không chờ tải lịch sử.
+      final demo = await ref.read(bpDemoProvider.future);
+      if (demo != null) {
+        final reading = BpExtractor.fromValues(demo.values, source: 'ocr_ai');
+        if (reading != null) {
+          await _finish(
+            imagePath,
+            demo,
+            reading,
+            ref.read(bpReadingsProvider).value ?? const <BpReading>[],
+            prior,
+            demo: true,
+          );
+          return;
+        }
+      }
       // Tải lịch sử song song với lúc đọc ảnh để không phải chờ thêm.
       final historyF = ref
           .read(bpReadingsProvider.future)
@@ -435,8 +452,9 @@ class MeasureController extends Notifier<MeasureState> {
     dynamic scan,
     dynamic parsed,
     List<BpReading> history,
-    MeasureState prior,
-  ) async {
+    MeasureState prior, {
+    bool demo = false,
+  }) async {
     try {
       // Gộp vào phiên (tối đa 3 số). Số đo này đủ chuẩn nếu trước đó đã ngồi nghỉ đủ.
       final samples = [
@@ -503,7 +521,8 @@ class MeasureController extends Notifier<MeasureState> {
       final ok = await ref
           .read(ocrControllerProvider.notifier)
           .save(draft, 'Huyết áp', scan.values, reading: reading);
-      if (!ok) {
+      // Trình diễn: mạng yếu không lưu được thì vẫn giữ kết quả trên màn hình.
+      if (!ok && !demo) {
         final e = ref.read(ocrControllerProvider).error;
         state = _failed(
           imagePath,

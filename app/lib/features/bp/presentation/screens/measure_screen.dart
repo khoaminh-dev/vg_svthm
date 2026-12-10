@@ -24,6 +24,7 @@ import '../../../health/presentation/risk_texts.dart';
 import '../../../health/presentation/widgets/risk_view.dart' show callEmergency;
 import '../../domain/bp_models.dart';
 import '../../domain/bp_protocol.dart';
+import '../providers/bp_demo.dart';
 import '../providers/measure_controller.dart';
 import '../../../voice/core/control_registry.dart';
 import '../../../../shared/honorific.dart';
@@ -164,6 +165,7 @@ class _MeasureScreenState extends ConsumerState<MeasureScreen>
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(bpDemoProvider); // đọc cờ trình diễn sớm để chụp xong là có kết quả ngay
     final m = ref.watch(measureControllerProvider);
     final c = _cam;
     final live = m.step == MeasureStep.ready;
