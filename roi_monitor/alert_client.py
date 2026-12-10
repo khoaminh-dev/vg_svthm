@@ -197,7 +197,7 @@ class AlertManager:
             self._log(msg)
 
     def _send(self, ep, now):
-        text = ("Cảnh báo khẩn cấp, kích hoạt thủ công" if ep.manual
+        text = ("Cảnh báo khẩn cấp, cần kiểm tra ngay" if ep.manual
                 else "Phát hiện tình huống nguy hiểm, cần kiểm tra ngay")
         image = None
         if self.snapshot:
